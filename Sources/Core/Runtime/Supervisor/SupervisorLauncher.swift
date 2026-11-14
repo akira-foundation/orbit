@@ -3,7 +3,7 @@ import Darwin
 public struct SupervisorLauncher: SupervisorLaunching {
     private static let controlDescriptor: Int32 = 3
 
-    public let executable: String
+    let executable: String
     private let inspector: any ProcessInspector
 
     public init(executable: String, inspector: any ProcessInspector) {

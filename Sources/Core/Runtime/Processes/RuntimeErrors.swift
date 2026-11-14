@@ -1,7 +1,7 @@
-public struct RuntimeErrors: Error, CustomStringConvertible {
-    public let errors: [any Error]
+struct RuntimeErrors: Error, CustomStringConvertible {
+    let errors: [any Error]
 
-    public static func join(_ errors: [(any Error)?]) -> (any Error)? {
+    static func join(_ errors: [(any Error)?]) -> (any Error)? {
         let flattened = errors.compactMap { $0 }.flatMap { error -> [any Error] in
             (error as? RuntimeErrors)?.errors ?? [error]
         }
@@ -12,11 +12,11 @@ public struct RuntimeErrors: Error, CustomStringConvertible {
         }
     }
 
-    public func contains(_ error: RuntimeError) -> Bool {
+    func contains(_ error: RuntimeError) -> Bool {
         errors.contains { $0.contains(error) }
     }
 
-    public var description: String {
+    var description: String {
         errors.map { "\($0)" }.joined(separator: "\n")
     }
 }

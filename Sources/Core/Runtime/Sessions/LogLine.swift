@@ -10,7 +10,7 @@ public struct LogLine: Sendable, Equatable, Codable {
         case timestamp, stream, text, cursor
     }
 
-    public init(timestamp: Date, stream: LogStream, text: String, cursor: EventCursor? = nil) {
+    init(timestamp: Date, stream: LogStream, text: String, cursor: EventCursor? = nil) {
         self.timestamp = timestamp
         self.stream = stream
         self.text = text

@@ -2,16 +2,16 @@ import Darwin
 import Foundation
 import Synchronization
 
-public final class PipeLineReader: Sendable {
-    public static let chunkSize = 64 * 1024
+final class PipeLineReader: Sendable {
+    static let chunkSize = 64 * 1024
 
-    public let batches: AsyncStream<PipeLineBatch>
+    let batches: AsyncStream<PipeLineBatch>
     private let output: FileHandle
     private let continuation: AsyncStream<PipeLineBatch>.Continuation
     private let consumed = DispatchSemaphore(value: 0)
     private let abandoned = Atomic<Bool>(false)
 
-    public init(_ output: FileHandle) {
+    init(_ output: FileHandle) {
         self.output = output
         (batches, continuation) = AsyncStream.makeStream(of: PipeLineBatch.self)
         continuation.onTermination = { [weak self] _ in
@@ -20,11 +20,11 @@ public final class PipeLineReader: Sendable {
         }
     }
 
-    public func start() {
+    func start() {
         Thread.detachNewThread { self.run() }
     }
 
-    public func acknowledge() {
+    func acknowledge() {
         consumed.signal()
     }
 

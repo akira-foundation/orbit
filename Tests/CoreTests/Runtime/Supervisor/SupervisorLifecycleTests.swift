@@ -56,7 +56,7 @@ struct SupervisorLifecycleTests {
         let runtime = try await SupervisedRuntime.start(SupervisedRuntime.holds, grace: .milliseconds(20))
         defer { runtime.cleanUp() }
 
-        try DarwinProcessInspector().signal(runtime.handle.identity, .custom(SIGINT))
+        #expect(kill(runtime.handle.identity.pid, SIGINT) == 0)
         try await runtime.handle.wait()
 
         #expect(await runtime.grandchildGone())

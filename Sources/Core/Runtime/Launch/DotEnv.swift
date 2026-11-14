@@ -1,13 +1,13 @@
 import Foundation
 
-public enum DotEnv {
-    public static let files = [".env", ".env.local", ".env.development", ".env.development.local"]
+enum DotEnv {
+    static let files = [".env", ".env.local", ".env.development", ".env.development.local"]
 
     private static let maximumLineLength = 64 * 1024
     private static let newline: UInt8 = 10
     private static let carriageReturn: UInt8 = 13
 
-    public static func parse(_ text: String) -> [(key: String, value: String)] {
+    static func parse(_ text: String) -> [(key: String, value: String)] {
         var pairs: [(key: String, value: String)] = []
         for bytes in text.utf8.split(separator: newline, omittingEmptySubsequences: false) {
             if bytes.count >= maximumLineLength {
@@ -21,7 +21,7 @@ public enum DotEnv {
         return pairs
     }
 
-    public static func load(directory: String) -> [String: String] {
+    static func load(directory: String) -> [String: String] {
         var values: [String: String] = [:]
         for file in files {
             values.merge(read(file: (directory as NSString).appendingPathComponent(file))) { _, new in new }

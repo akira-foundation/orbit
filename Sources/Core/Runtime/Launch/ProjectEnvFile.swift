@@ -1,7 +1,7 @@
 import Foundation
 
-public enum ProjectEnvFile {
-    public static func read(directory: String) -> [String: String] {
+enum ProjectEnvFile {
+    static func read(directory: String) -> [String: String] {
         DotEnv.read(file: path(in: directory))
     }
 

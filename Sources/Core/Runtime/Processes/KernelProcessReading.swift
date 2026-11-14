@@ -1,4 +1,4 @@
-public protocol KernelProcessReading: Sendable {
+protocol KernelProcessReading: Sendable {
     func snapshot(_ pid: Int32) throws -> KernelProcessSnapshot
     func group(_ pgid: Int32) throws -> [KernelProcessSnapshot]
     func all() throws -> [KernelProcessSnapshot]

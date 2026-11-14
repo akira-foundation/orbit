@@ -1,8 +1,8 @@
-public enum OwnedMemberCleanup {
-    public static let pollInterval: Duration = .milliseconds(1)
-    public static let killWait: Duration = .seconds(1)
+enum OwnedMemberCleanup {
+    static let pollInterval: Duration = .milliseconds(1)
+    static let killWait: Duration = .seconds(1)
 
-    public static func run(
+    static func run(
         supervisor: ProcessIdentity, inspector: any ProcessInspector, grace: Duration
     ) async throws {
         var members = try KnownRuntimeMembers(supervisor: supervisor, inspector: inspector)

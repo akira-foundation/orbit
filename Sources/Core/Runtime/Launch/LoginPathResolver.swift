@@ -1,8 +1,8 @@
 import Foundation
 
 public actor LoginPathResolver {
-    public static let marker = "__ORBIT_PATH__:"
-    public static let timeout: Duration = .seconds(5)
+    static let marker = "__ORBIT_PATH__:"
+    static let timeout: Duration = .seconds(5)
 
     private let runner: any LoginShellRunning
     private let shell: String
@@ -15,7 +15,7 @@ public actor LoginPathResolver {
         self.fallback = LoginPathFallback(home: home, fileManager: fileManager)
     }
 
-    public func path() async -> String {
+    func path() async -> String {
         if let pending {
             return await pending.value
         }
@@ -24,7 +24,7 @@ public actor LoginPathResolver {
         return await task.value
     }
 
-    public func apply(to environment: EnvironmentList) async -> EnvironmentList {
+    func apply(to environment: EnvironmentList) async -> EnvironmentList {
         var result = environment
         let login = await path()
         if let existing = environment.value(of: "PATH") {

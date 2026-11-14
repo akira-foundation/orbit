@@ -49,7 +49,6 @@ public enum PosixSpawner {
             raised.append(copy)
             return copy
         }
-        let input = try raise(request.standardInput)
         let routedOutput = try raise(output)
         let routedErrors = try raise(errors)
         let control = try raise(request.controlDescriptor)
@@ -61,11 +60,7 @@ public enum PosixSpawner {
         try check(posix_spawn_file_actions_init(&actions))
         defer { posix_spawn_file_actions_destroy(&actions) }
         try configure(&attributes, group: request.group)
-        if let input {
-            try check(posix_spawn_file_actions_adddup2(&actions, input, STDIN_FILENO))
-        } else {
-            try check(posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0))
-        }
+        try check(posix_spawn_file_actions_addopen(&actions, STDIN_FILENO, "/dev/null", O_RDONLY, 0))
         try route(routedOutput, to: STDOUT_FILENO, &actions)
         try route(routedErrors, to: STDERR_FILENO, &actions)
         if let control {
@@ -96,8 +91,6 @@ public enum PosixSpawner {
         case .join(let pgid):
             flags |= Int32(POSIX_SPAWN_SETPGROUP)
             try check(posix_spawnattr_setpgroup(&attributes, pgid))
-        case .inherit:
-            break
         }
         var defaults = CatchableSignals.all
         var mask = sigset_t()

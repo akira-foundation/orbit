@@ -20,7 +20,7 @@ public struct SessionSnapshot: Sendable, Equatable, Codable {
         case status, phase, pid, port, startedAt, readyAt, uptimeMs, startupMs, attempts, conns, lastActivity, error
     }
 
-    public init(
+    init(
         projectID: String, status: ProjectStatus, phase: String? = nil, pid: Int32, port: Int, startedAt: Date,
         readyAt: Date?, uptimeMs: Int64, startupMs: Int64?, attempts: Int? = nil, conns: Int, lastActivity: Date,
         error: String?

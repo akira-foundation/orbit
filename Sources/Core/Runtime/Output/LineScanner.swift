@@ -1,14 +1,14 @@
-public struct LineScanner: Sendable {
-    public static let maximumLineLength = 1_048_576
+struct LineScanner: Sendable {
+    static let maximumLineLength = 1_048_576
 
-    public private(set) var overflowedLines = 0
+    private(set) var overflowedLines = 0
 
     private var pending: [UInt8] = []
     private var discarding = false
 
-    public init() {}
+    init() {}
 
-    public mutating func feed(_ bytes: some Sequence<UInt8>) -> [String] {
+    mutating func feed(_ bytes: some Sequence<UInt8>) -> [String] {
         var lines: [String] = []
         for byte in bytes {
             if byte == 0x0A {
@@ -31,7 +31,7 @@ public struct LineScanner: Sendable {
         return lines
     }
 
-    public mutating func finish() -> [String] {
+    mutating func finish() -> [String] {
         guard !pending.isEmpty else {
             return []
         }

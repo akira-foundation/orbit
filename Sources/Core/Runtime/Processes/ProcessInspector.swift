@@ -11,11 +11,11 @@ extension ProcessInspector {
         try groupListing(pgid).settled()
     }
 
-    public func descendants(of pid: Int32) throws -> [ProcessIdentity] {
+    func descendants(of pid: Int32) throws -> [ProcessIdentity] {
         try descendantListing(of: pid).settled()
     }
 
-    public func listenerOwners(_ endpoint: Endpoint) throws -> [ProcessIdentity] {
+    func listenerOwners(_ endpoint: Endpoint) throws -> [ProcessIdentity] {
         try listenerListing(endpoint).settled()
     }
 

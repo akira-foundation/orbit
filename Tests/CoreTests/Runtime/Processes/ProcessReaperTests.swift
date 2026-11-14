@@ -5,23 +5,16 @@ import Testing
 
 struct ProcessReaperTests {
     @Test func exitStatusServesWaitersRegisteredBeforeExitAndCallersAfterIt() async throws {
-        let input = try PosixSpawner.makePipe()
-        var writeEnd: Int32? = input.write
-        defer {
-            close(input.read)
-            if let writeEnd { close(writeEnd) }
-        }
         let process = try PosixSpawner.spawn(
-            SpawnRequest(
-                executable: "/bin/sh", arguments: ["-c", "read _; exit 7"], environment: EnvironmentList([]),
-                standardInput: input.read))
+            SpawnRequest(executable: "/bin/sleep", arguments: ["30"], environment: EnvironmentList([])))
+        let fixture = SpawnedTestProcess(adopting: process)
+        defer { fixture.terminate() }
         async let first = process.exitStatus()
         async let second = process.exitStatus()
         try await waitForWaiters(2, on: process)
-        close(input.write)
-        writeEnd = nil
-        #expect(try await [first, second] == [.exited(7), .exited(7)])
-        #expect(try await process.exitStatus() == .exited(7))
+        kill(process.pid, SIGTERM)
+        #expect(try await [first, second] == [.signaled(SIGTERM), .signaled(SIGTERM)])
+        #expect(try await process.exitStatus() == .signaled(SIGTERM))
     }
 
     @Test func cancelledWaiterReturnsAndTheProcessIsStillReaped() async throws {

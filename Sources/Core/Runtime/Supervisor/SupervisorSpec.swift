@@ -8,7 +8,7 @@ public struct SupervisorSpec: Sendable {
 
     public init(
         sessionID: String, token: String, directory: String, command: [String], environment: EnvironmentList? = nil,
-        grace: Duration = SupervisorGrace.fallback
+        grace: Duration
     ) {
         self.sessionID = sessionID
         self.token = token

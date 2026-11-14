@@ -1,13 +1,13 @@
 import Darwin
 
-public struct KernelProcessReader: KernelProcessReading {
+struct KernelProcessReader: KernelProcessReading {
     private static let attempts = 8
     private static let transientCodes: Set<Int32> = [EIO, EINVAL]
 
     private let argumentSource: @Sendable (Int32, inout [UInt8], inout Int) -> Int32
     private let ownerSource: @Sendable (Int32) throws -> uid_t
 
-    public init() {
+    init() {
         self.init(argumentSource: Self.readArguments)
     }
 
@@ -19,22 +19,22 @@ public struct KernelProcessReader: KernelProcessReading {
         self.ownerSource = ownerSource
     }
 
-    public func snapshot(_ pid: Int32) throws -> KernelProcessSnapshot {
+    func snapshot(_ pid: Int32) throws -> KernelProcessSnapshot {
         try Self.snapshot(of: Self.kernelProcess(pid))
     }
 
-    public func group(_ pgid: Int32) throws -> [KernelProcessSnapshot] {
+    func group(_ pgid: Int32) throws -> [KernelProcessSnapshot] {
         guard pgid > 0 else { throw RuntimeError.message("inspect process group: invalid PGID \(pgid)") }
         return try Self.list(
             [CTL_KERN, KERN_PROC, KERN_PROC_PGRP, pgid], context: "inspect process group \(pgid)"
         )
     }
 
-    public func all() throws -> [KernelProcessSnapshot] {
+    func all() throws -> [KernelProcessSnapshot] {
         try Self.list([CTL_KERN, KERN_PROC, KERN_PROC_ALL], context: nil)
     }
 
-    public func arguments(_ pid: Int32) throws -> String {
+    func arguments(_ pid: Int32) throws -> String {
         guard try ownerSource(pid) == geteuid() else { return "" }
         var buffer = [UInt8](repeating: 0, count: try Self.argumentLimit(for: pid))
         for _ in 0..<Self.attempts {

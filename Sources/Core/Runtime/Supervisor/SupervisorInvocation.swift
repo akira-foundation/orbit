@@ -1,15 +1,7 @@
-public struct SupervisorInvocation: Sendable, Equatable {
-    public let sessionID: String
-    public let token: String
-    public let controlDescriptor: Int32
-    public let directory: String
-    public let command: [String]
-
-    public init(sessionID: String, token: String, controlDescriptor: Int32, directory: String, command: [String]) {
-        self.sessionID = sessionID
-        self.token = token
-        self.controlDescriptor = controlDescriptor
-        self.directory = directory
-        self.command = command
-    }
+struct SupervisorInvocation: Sendable, Equatable {
+    let sessionID: String
+    let token: String
+    let controlDescriptor: Int32
+    let directory: String
+    let command: [String]
 }

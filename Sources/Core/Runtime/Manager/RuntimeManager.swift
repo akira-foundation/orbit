@@ -1,12 +1,12 @@
 import Foundation
 
 public actor RuntimeManager {
-    public static let cooldown: Duration = .seconds(10)
-    public static let readinessTimeout: Duration = .seconds(60)
-    public static let stopGrace: Duration = .seconds(5)
-    public static let restartPause: Duration = .milliseconds(300)
-    public static let stopAllTimeout: Duration = .seconds(3)
-    public static let stopPoll: Duration = .milliseconds(50)
+    static let cooldown: Duration = .seconds(10)
+    static let readinessTimeout: Duration = .seconds(60)
+    static let stopGrace: Duration = .seconds(5)
+    static let restartPause: Duration = .milliseconds(300)
+    static let stopAllTimeout: Duration = .seconds(3)
+    static let stopPoll: Duration = .milliseconds(50)
     static let overlongLineWarning = "output line longer than 1 MiB discarded"
     static let servicesTimeout: Duration = .seconds(60)
 

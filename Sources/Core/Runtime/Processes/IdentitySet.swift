@@ -1,5 +1,5 @@
-public enum IdentitySet {
-    public static func same(_ lhs: [ProcessIdentity], _ rhs: [ProcessIdentity]) -> Bool {
+enum IdentitySet {
+    static func same(_ lhs: [ProcessIdentity], _ rhs: [ProcessIdentity]) -> Bool {
         guard lhs.count == rhs.count else { return false }
         var remaining: [Int32: ProcessIdentity] = [:]
         for identity in lhs {

@@ -1,7 +1,7 @@
 import Foundation
 
-public enum ExecutableLookup {
-    public static func resolve(_ name: String, searchPath: String) -> String {
+enum ExecutableLookup {
+    static func resolve(_ name: String, searchPath: String) -> String {
         if name.contains("/") {
             return name
         }

@@ -34,20 +34,11 @@ struct PosixSpawnerTests {
         #expect(try await member.exitStatus() == .signaled(SIGKILL))
     }
 
-    @Test func inheritKeepsTheParentGroupAndReadsTheGivenStandardInput() async throws {
-        let input = try PosixSpawner.makePipe()
-        var writeEnd: Int32? = input.write
-        defer {
-            close(input.read)
-            if let writeEnd { close(writeEnd) }
-        }
+    @Test func standardInputIsNullDevice() async throws {
         let process = try PosixSpawner.spawn(
             SpawnRequest(
-                executable: "/bin/sh", arguments: ["-c", "read _; exit 0"], environment: EnvironmentList([]),
-                group: .inherit, standardInput: input.read))
-        #expect(getpgid(process.pid) == getpgrp())
-        close(input.write)
-        writeEnd = nil
+                executable: "/bin/sh", arguments: ["-c", "[ /dev/fd/0 -ef /dev/null ] || exit 2; exit 0"],
+                environment: EnvironmentList([])))
         #expect(try await process.exitStatus() == .exited(0))
     }
 
@@ -74,21 +65,14 @@ struct PosixSpawnerTests {
         #expect(try await process.exitStatus() == .exited(0))
     }
 
-    @Test func controlFromAStandardDescriptorIsNotOverwrittenByTheRedirectedInput() async throws {
-        let input = try PosixSpawner.makePipe()
-        var writeEnd: Int32? = input.write
-        defer {
-            close(input.read)
-            if let writeEnd { close(writeEnd) }
-        }
-        let probe = "read line; [ \"$line\" = in ] || exit 2; [ /dev/fd/0 -ef /dev/fd/3 ] && exit 3; exit 0"
+    @Test func controlFromAStandardDescriptorIsNotOverwrittenByTheRedirectedOutput() async throws {
+        let probe = "[ -e /dev/fd/3 ] || exit 2; [ /dev/fd/1 -ef /dev/fd/3 ] && exit 3; exit 0"
         let process = try PosixSpawner.spawn(
             SpawnRequest(
                 executable: "/bin/sh", arguments: ["-c", probe], environment: EnvironmentList([]),
-                controlDescriptor: STDIN_FILENO, standardInput: input.read))
-        _ = "in\n".withCString { write(input.write, $0, 3) }
-        close(input.write)
-        writeEnd = nil
+                captureOutput: true, controlDescriptor: STDOUT_FILENO))
+        let fixture = SpawnedTestProcess(adopting: process)
+        defer { fixture.terminate() }
         #expect(try await process.exitStatus() == .exited(0))
     }
 

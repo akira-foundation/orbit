@@ -1,16 +1,16 @@
-public enum SupervisorArguments {
-    public static let mode = "--runtime-supervisor"
+enum SupervisorArguments {
+    static let mode = "--runtime-supervisor"
     private static let separator = "--"
     private static let options = ["--session", "--token", "--control-fd", "--cwd"]
 
-    public static func make(_ invocation: SupervisorInvocation) -> [String] {
+    static func make(_ invocation: SupervisorInvocation) -> [String] {
         [
             mode, "--session", invocation.sessionID, "--token", invocation.token, "--control-fd",
             String(invocation.controlDescriptor), "--cwd", invocation.directory, separator,
         ] + invocation.command
     }
 
-    public static func parse(_ arguments: [String]) throws -> SupervisorInvocation {
+    static func parse(_ arguments: [String]) throws -> SupervisorInvocation {
         guard arguments.first == mode else { throw RuntimeError.message("runtime: supervisor mode missing") }
         guard let end = arguments.firstIndex(of: separator), end < arguments.count - 1 else {
             throw RuntimeError.message("runtime: supervisor command missing")

@@ -54,6 +54,5 @@ struct RuntimeErrorsTests {
     @Test func signalsCarryTheDarwinNumbers() {
         #expect(ProcessSignal.terminate.rawValue == 15)
         #expect(ProcessSignal.kill.rawValue == 9)
-        #expect(ProcessSignal.custom(2).rawValue == 2)
     }
 }

@@ -7,7 +7,11 @@ public struct DarwinProcessInspector: ProcessInspector {
     private let reader: any KernelProcessReading
     private let lsof: LsofRunner
 
-    public init(reader: any KernelProcessReading = KernelProcessReader(), lsof: LsofRunner = LsofRunner()) {
+    public init() {
+        self.init(reader: KernelProcessReader())
+    }
+
+    init(reader: any KernelProcessReading, lsof: LsofRunner = LsofRunner()) {
         self.reader = reader
         self.lsof = lsof
     }

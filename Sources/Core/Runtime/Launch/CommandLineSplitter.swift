@@ -1,7 +1,7 @@
 import Foundation
 
-public enum CommandLineSplitter {
-    public static func split(_ line: String) -> [String] {
+enum CommandLineSplitter {
+    static func split(_ line: String) -> [String] {
         var tokens: [String] = []
         var current = String.UnicodeScalarView()
         var quoted = false

@@ -1,12 +1,12 @@
 import Foundation
 import Synchronization
 
-public struct LsofRunner: Sendable {
+struct LsofRunner: Sendable {
     static let environment = ["LC_ALL": "C", "LANG": "C", "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"]
 
     private let executable: URL
 
-    public init() {
+    init() {
         self.init(executable: URL(fileURLWithPath: "/usr/sbin/lsof"))
     }
 
@@ -14,7 +14,7 @@ public struct LsofRunner: Sendable {
         self.executable = executable
     }
 
-    public func run(host: String, port: Int) throws -> String {
+    func run(host: String, port: Int) throws -> String {
         let address = "\(host):\(port)"
         let process = Process()
         process.executableURL = executable

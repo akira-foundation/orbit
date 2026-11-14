@@ -1,4 +1,4 @@
-public enum PortDetector {
+enum PortDetector {
     nonisolated(unsafe) private static let conflict = /in use|EADDRINUSE|trying another/.ignoresCase()
         .matchingSemantics(.unicodeScalar)
 
@@ -13,7 +13,7 @@ public enum PortDetector {
         .ignoresCase()
         .matchingSemantics(.unicodeScalar)
 
-    public static func port(in line: String) -> DetectedPort? {
+    static func port(in line: String) -> DetectedPort? {
         let text = ANSI.strip(line)
         if text.contains(conflict) {
             return nil
@@ -27,7 +27,7 @@ public enum PortDetector {
         return nil
     }
 
-    public static func httpEndpoint(in line: String) -> HTTPEndpoint? {
+    static func httpEndpoint(in line: String) -> HTTPEndpoint? {
         guard let match = ANSI.strip(line).firstMatch(of: endpoint) else {
             return nil
         }

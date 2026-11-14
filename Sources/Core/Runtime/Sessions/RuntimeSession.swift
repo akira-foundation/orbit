@@ -1,33 +1,33 @@
 import Foundation
 import Synchronization
 
-public final class RuntimeSession: Sendable {
-    public static let logCapacity = 2000
-    public static let logByteBudget = 16 * 1024 * 1024
+final class RuntimeSession: Sendable {
+    static let logCapacity = 2000
+    static let logByteBudget = 16 * 1024 * 1024
 
-    public let projectID: String
-    public let sessionID: String
+    let projectID: String
+    let sessionID: String
     private let clock: any RuntimeClock
     private let state: Mutex<SessionState>
 
-    public init(projectID: String, sessionID: String, clock: any RuntimeClock) {
+    init(projectID: String, sessionID: String, clock: any RuntimeClock) {
         self.projectID = projectID
         self.sessionID = sessionID
         self.clock = clock
         state = Mutex(SessionState(startedAt: clock.now))
     }
 
-    public var status: ProjectStatus { state.withLock { $0.status } }
-    public var endpoint: Endpoint? { state.withLock { $0.endpoint } }
-    public var supervisor: ProcessIdentity? { state.withLock { $0.supervisor } }
-    public var shutdownError: (any Error)? { state.withLock { $0.shutdownError } }
-    public var shutdownRequested: Bool { state.withLock { $0.shutdownRequested } }
-    public var lastActivity: Date { state.withLock { $0.lastActivity } }
-    public var readyAt: Date? { state.withLock { $0.readyAt } }
-    public var wasRunning: Bool { state.withLock { $0.wasRunning } }
-    public var logTotal: Int { state.withLock { $0.logTotal } }
+    var status: ProjectStatus { state.withLock { $0.status } }
+    var endpoint: Endpoint? { state.withLock { $0.endpoint } }
+    var supervisor: ProcessIdentity? { state.withLock { $0.supervisor } }
+    var shutdownError: (any Error)? { state.withLock { $0.shutdownError } }
+    var shutdownRequested: Bool { state.withLock { $0.shutdownRequested } }
+    var lastActivity: Date { state.withLock { $0.lastActivity } }
+    var readyAt: Date? { state.withLock { $0.readyAt } }
+    var wasRunning: Bool { state.withLock { $0.wasRunning } }
+    var logTotal: Int { state.withLock { $0.logTotal } }
 
-    public func setStatus(_ status: ProjectStatus) {
+    func setStatus(_ status: ProjectStatus) {
         mutate { state, now in
             state.status = status
             if status == .running {
@@ -37,14 +37,14 @@ public final class RuntimeSession: Sendable {
         }
     }
 
-    public func setError(_ message: String) {
+    func setError(_ message: String) {
         mutate { state, _ in
             state.errorMessage = message
             state.status = .error
         }
     }
 
-    public func setShutdownError(_ error: any Error) {
+    func setShutdownError(_ error: any Error) {
         mutate { state, _ in
             state.shutdownError = error
             state.errorMessage = String(describing: error)
@@ -52,41 +52,41 @@ public final class RuntimeSession: Sendable {
         }
     }
 
-    public func markStopped() {
+    func markStopped() {
         mutate { state, _ in state.status = .stopped }
     }
 
-    public func setSupervisor(_ identity: ProcessIdentity) {
+    func setSupervisor(_ identity: ProcessIdentity) {
         state.withLock { $0.supervisor = identity }
     }
 
-    public func assign(_ endpoint: Endpoint) {
+    func assign(_ endpoint: Endpoint) {
         mutate { state, _ in state.endpoint = endpoint }
     }
 
-    public func addLog(_ line: LogLine) {
+    func addLog(_ line: LogLine) {
         mutate { state, _ in state.append(line, capacity: Self.logCapacity, byteBudget: Self.logByteBudget) }
     }
 
-    public func logs() -> [LogLine] {
+    func logs() -> [LogLine] {
         state.withLock { $0.orderedLogs }
     }
 
-    public func installStopCallback(_ callback: @escaping @Sendable () -> Void) {
+    func installStopCallback(_ callback: @escaping @Sendable () -> Void) {
         state.withLock { state in
             state.stopCallback = callback
             state.invokeStopCallback()
         }
     }
 
-    public func requestShutdown() {
+    func requestShutdown() {
         state.withLock { state in
             state.shutdownRequested = true
             state.invokeStopCallback()
         }
     }
 
-    public func requestStop() {
+    func requestStop() {
         let waiters = state.withLock { state in
             state.shutdownRequested = true
             state.invokeStopCallback()
@@ -95,7 +95,7 @@ public final class RuntimeSession: Sendable {
         waiters.forEach { $0.resume() }
     }
 
-    public func stopSignal() async {
+    func stopSignal() async {
         let id = state.withLock { state in
             defer { state.nextWaiterID += 1 }
             return state.nextWaiterID
@@ -114,7 +114,7 @@ public final class RuntimeSession: Sendable {
         }
     }
 
-    public func snapshot(conns: Int, attempts: Int? = nil) -> SessionSnapshot {
+    func snapshot(conns: Int, attempts: Int? = nil) -> SessionSnapshot {
         let now = clock.now
         return state.withLock { state in
             let live = state.status.isLive

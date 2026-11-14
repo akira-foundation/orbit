@@ -1,5 +1,5 @@
-public enum ListenerOwnership {
-    public static func verify(
+enum ListenerOwnership {
+    static func verify(
         supervisor: ProcessIdentity, endpoint: Endpoint, inspector: any ProcessInspector
     ) throws {
         try inspector.verifyIdentity(supervisor)

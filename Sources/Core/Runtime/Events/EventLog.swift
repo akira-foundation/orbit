@@ -2,11 +2,11 @@ import Foundation
 import Synchronization
 
 public actor EventLog {
-    public static let bufferSize = 4096
-    public static let bufferBytes = 32 * 1024 * 1024
-    public static let batchSize = 200
-    public static let batchBytes = 4 * 1024 * 1024
-    public static let flushInterval: Duration = .milliseconds(250)
+    static let bufferSize = 4096
+    static let bufferBytes = 32 * 1024 * 1024
+    static let batchSize = 200
+    static let batchBytes = 4 * 1024 * 1024
+    static let flushInterval: Duration = .milliseconds(250)
     static let droppedLinesWarning = "event log buffer above 32 MiB: newer lines dropped"
 
     private let store: Store?
@@ -24,7 +24,7 @@ public actor EventLog {
     private var drainWaiters: [(target: Int, continuation: CheckedContinuation<Void, Never>)] = []
     private var closeWaiters: [CheckedContinuation<Void, Never>] = []
     private var lastWrite: Task<Void, Never>?
-    public private(set) var lastWriteError: (any Error)?
+    private(set) var lastWriteError: (any Error)?
 
     public init(store: Store?, clock: any RuntimeClock) {
         self.store = store
@@ -40,7 +40,7 @@ public actor EventLog {
         Task { await self.run(stream) }
     }
 
-    public nonisolated func push(_ record: EventRecord) {
+    nonisolated func push(_ record: EventRecord) {
         guard let continuation else { return }
         var record = record
         if record.timestamp == 0 {
@@ -60,17 +60,17 @@ public actor EventLog {
         enqueued.add(1, ordering: .releasing)
     }
 
-    public func history(projectID: String, since: Int64, limit: Int) async throws -> [LogLine] {
+    func history(projectID: String, since: Int64, limit: Int) async throws -> [LogLine] {
         guard let store else { return [] }
         return try await store.events(projectID: projectID, since: since, limit: limit)
     }
 
-    public func history(projectID: String, after cursor: EventCursor, limit: Int) async throws -> [LogLine] {
+    func history(projectID: String, after cursor: EventCursor, limit: Int) async throws -> [LogLine] {
         guard let store else { return [] }
         return try await store.events(projectID: projectID, after: cursor, limit: limit)
     }
 
-    public func flush() async {
+    func flush() async {
         let target = enqueued.load(ordering: .acquiring)
         if !finished && received < target {
             await withCheckedContinuation { drainWaiters.append((target, $0)) }
@@ -78,7 +78,7 @@ public actor EventLog {
         await writePending()
     }
 
-    public func close() async {
+    func close() async {
         continuation?.finish()
         guard !finished else { return }
         await withCheckedContinuation { closeWaiters.append($0) }
