@@ -29,16 +29,18 @@ struct LoopbackEndpointReserverTests {
     }
 
     @Test func ipv6CollisionRetriesAndMissingIPv6Accepts() throws {
-        let collisions = Mutex(0)
-        let retrying = LoopbackEndpointReserver { _ in
-            collisions.withLock { calls in
-                calls += 1
-                return calls <= 2 ? EADDRINUSE : 0
+        let collisions = Mutex<[Int]>([])
+        let retrying = LoopbackEndpointReserver { port in
+            collisions.withLock { probed in
+                probed.append(port)
+                return probed.count <= 2 ? EADDRINUSE : 0
             }
         }
         let retried = try retrying.reserve()
-        #expect(collisions.withLock { $0 } == 3)
+        let probed = collisions.withLock { $0 }
+        #expect(probed.count == 3)
         #expect(retried.host == "127.0.0.1")
+        #expect(retried.port == probed.last)
 
         let missing = Mutex(0)
         let withoutIPv6 = LoopbackEndpointReserver { _ in

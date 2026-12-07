@@ -31,7 +31,7 @@ enum EndpointEnforcer {
     private static func runnerSeparator(_ parts: [String]) -> String? {
         guard parts.count >= 2, parts.dropFirst().contains("dev") else { return nil }
         switch parts[0].split(separator: "/").last.map(String.init) {
-        case "bun", "npm": return " -- "
+        case "bun", "npm": return parts.contains("--") ? " " : " -- "
         case "pnpm", "yarn": return " "
         default: return nil
         }

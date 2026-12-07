@@ -64,6 +64,23 @@ struct EndpointEnforcerTests {
         #expect(enforced == "/opt/homebrew/bin/bun x dev -- --host 127.0.0.1 --port 43127 --strictPort")
     }
 
+    @Test(arguments: [
+        ("npm run dev -- --open", "npm run dev -- --open --host 127.0.0.1 --port 43127 --strictPort"),
+        ("bun run dev -- --open", "bun run dev -- --open --host 127.0.0.1 --port 43127 --strictPort"),
+        ("pnpm dev -- --open", "pnpm dev -- --open --host 127.0.0.1 --port 43127 --strictPort"),
+    ])
+    func existingSeparatorIsNotRepeated(command: String, expected: String) throws {
+        let enforced = try EndpointEnforcer.enforce(command, framework: "vite", localDomain: "", endpoint: endpoint)
+        #expect(enforced == expected)
+        #expect(CommandLineSplitter.split(enforced).filter { $0 == "--" }.count == 1)
+    }
+
+    @Test(arguments: ["npm run build:dev", "npm run devserver", "bun run dev:remote"])
+    func devMustBeAWholeArgument(command: String) throws {
+        let enforced = try EndpointEnforcer.enforce(command, framework: "vite", localDomain: "", endpoint: endpoint)
+        #expect(enforced == command)
+    }
+
     @Test(arguments: ["", "   ", "\"\""])
     func emptyCommandFails(command: String) {
         #expect(throws: RuntimeError.message("runtime: empty dev command")) {
@@ -93,6 +110,9 @@ struct EndpointEnforcerTests {
         ("$PORT$PORT", "43214321"),
         ("x ${PORT:-} y ${PORT} z", "x 4321 y 4321 z"),
         ("$PORTé", "4321é"),
+        ("vite --port ${PORT:-${VITE_PORT}}", "vite --port 4321"),
+        ("${PORT-${A:-${B}}} x", "4321 x"),
+        ("${PORT:-${VITE_PORT}", "${PORT:-${VITE_PORT}"),
     ])
     func substitutePortRespectsWordBoundaries(input: String, expected: String) {
         #expect(PortSubstitution.apply(input, port: 4321) == expected)

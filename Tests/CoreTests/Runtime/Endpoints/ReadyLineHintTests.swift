@@ -19,6 +19,12 @@ struct ReadyLineHintTests {
         #expect(ReadyLineHint.classify(line, endpoint: endpoint) == .assignedPort)
     }
 
+    @Test func urlOnAnyHostIsReadForItsPort() {
+        #expect(ReadyLineHint.classify("Network: http://192.168.1.10:5174/", endpoint: endpoint) == .otherPort(5174))
+        #expect(
+            ReadyLineHint.classify("Server running at http://app.orbit.test:5173", endpoint: endpoint) == .assignedPort)
+    }
+
     @Test func portWithoutURLIsClassifiedByItsValue() {
         #expect(ReadyLineHint.classify("Server listening at port: 5174", endpoint: endpoint) == .otherPort(5174))
         #expect(ReadyLineHint.classify("Server listening at port: 5173", endpoint: endpoint) == .assignedPort)

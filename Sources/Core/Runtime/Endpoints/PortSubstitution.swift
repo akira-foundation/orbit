@@ -38,7 +38,18 @@ enum PortSubstitution {
         case ":" where name + 1 < scalars.count && scalars[name + 1] == "-": defaultStart = name + 2
         default: return nil
         }
-        return scalars[defaultStart...].firstIndex(of: "}").map { $0 + 1 }
+        return closingBrace(in: scalars, from: defaultStart).map { $0 + 1 }
+    }
+
+    private static func closingBrace(in scalars: [Unicode.Scalar], from start: Int) -> Int? {
+        var depth = 1
+        for index in start..<scalars.count {
+            depth += scalars[index] == "{" ? 1 : scalars[index] == "}" ? -1 : 0
+            if depth == 0 {
+                return index
+            }
+        }
+        return nil
     }
 
     private static func hasPrefix(_ prefix: [Unicode.Scalar], in scalars: [Unicode.Scalar], at start: Int) -> Bool {
