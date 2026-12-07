@@ -26,8 +26,9 @@ import Testing
     }
 
     @Test func digestOfMissingFileThrows() {
-        #expect(throws: (any Error).self) {
+        let error = #expect(throws: CocoaError.self) {
             try FileDigest.sha256(ofFile: "/nonexistent/orbit-\(UUID().uuidString)")
         }
+        #expect(error?.code == .fileNoSuchFile)
     }
 }

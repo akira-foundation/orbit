@@ -36,7 +36,7 @@ import Testing
     }
 
     @Test(arguments: OrbitEnvironment.allCases)
-    func storeDatabaseLivesInTheDataDirectory(environment: OrbitEnvironment) throws {
+    func storeDatabaseLivesInTheDataDirectory(environment: OrbitEnvironment) {
         let base = URL(fileURLWithPath: "/tmp/support")
         #expect(
             Store.databaseURL(in: base, environment: environment)
