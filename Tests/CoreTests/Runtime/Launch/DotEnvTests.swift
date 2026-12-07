@@ -7,7 +7,115 @@ struct DotEnvTests {
     @Test func parseHandlesExportCommentsAndQuoteRuns() {
         let pairs = DotEnv.parse("# c\n\nexport A=1\nB = \"two\"\nC='\"x\"'\n=skip\nD=a=b\n")
         #expect(pairs.map(\.key) == ["A", "B", "C", "D"])
-        #expect(pairs.map(\.value) == ["1", "two", "x", "a=b"])
+        #expect(pairs.map(\.value) == ["1", "two", "\"x\"", "a=b"])
+    }
+
+    @Test(arguments: [
+        ("APP_URL=\"${APP_NAME}.test\"", "APP_URL", "variable expansion"),
+        ("A=\"one\" # note", "A", "unbalanced quotes"),
+        ("B=plain # note", "B", "inline comment"),
+        ("KEY=\"-----BEGIN KEY-----", "KEY", "multi-line value"),
+        ("1BAD=x", "1BAD", "invalid key"),
+        ("C='a'b'", "C", "unbalanced quotes"),
+        ("D=\"open", "D", "multi-line value"),
+        ("E=plain\t# note", "E", "inline comment"),
+        ("=x", "", "invalid key"),
+        ("F= # note", "F", "inline comment"),
+        ("G=#note", "G", "inline comment"),
+        ("H='${X}'", "H", "variable expansion"),
+        ("MY-KEY=x", "MY-KEY", "invalid key"),
+        (".A=x", ".A", "invalid key"),
+        ("A B=x", "A B", "invalid key"),
+    ])
+    func inspectSkipsWhatItDoesNotUnderstand(line: String, key: String, reason: String) throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("KEEP=1\n\(line)\n", to: ".env")
+        let load = DotEnv.inspect(directory: directory.path)
+        #expect(load.values == ["KEEP": "1"])
+        #expect(load.skipped == [DotEnvSkip(file: ".env", key: key, reason: reason)])
+    }
+
+    @Test func quotedValuesLoseOnlyTheirOuterPair() {
+        let pairs = DotEnv.parse("A=\"a \\\"b\\\" c\"\nB='it''s'x\nC=\"\"\nD=a\"b\nE=x#y\nF=dots.ok\nG.H_1=v\n")
+        #expect(pairs.map(\.key) == ["A", "C", "D", "E", "F", "G.H_1"])
+        #expect(pairs.map(\.value) == ["a \\\"b\\\" c", "", "a\"b", "x#y", "dots.ok", "v"])
+    }
+
+    @Test func multiLineValueSkipsUntilTheClosingQuote() throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("KEY=\"-----BEGIN\nMIIB==\nabc=\n-----END\"\nNEXT=1\n", to: ".env")
+        let load = DotEnv.inspect(directory: directory.path)
+        #expect(load.values == ["NEXT": "1"])
+        #expect(load.skipped == [DotEnvSkip(file: ".env", key: "KEY", reason: "multi-line value")])
+    }
+
+    @Test func quotedValuesKeepEscapedBackslashesAndHashes() {
+        let pairs = DotEnv.parse("_I=\"C:\\\\\"\nJ=\"a # b\"\n")
+        #expect(pairs.map(\.key) == ["_I", "J"])
+        #expect(pairs.map(\.value) == ["C:\\\\", "a # b"])
+    }
+
+    @Test func multiLineValueClosesOnlyOnTheSameQuote() {
+        #expect(DotEnv.parse("K=\"a\nX='\nY=b\"\nNEXT=1\n").map(\.key) == ["NEXT"])
+    }
+
+    @Test func repeatedSkipsAreAllReported() throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("A=${X}\n", to: ".env")
+        try directory.write("A=x # c\n", to: ".env.local")
+        #expect(
+            DotEnv.inspect(directory: directory.path).skipped == [
+                DotEnvSkip(file: ".env", key: "A", reason: "variable expansion"),
+                DotEnvSkip(file: ".env.local", key: "A", reason: "inline comment"),
+            ])
+    }
+
+    @Test func readDropsWhatItSkips() throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("A=1\nA=${X}\nB=2\n", to: ".env")
+        #expect(ProjectEnvFile.read(directory: directory.path) == ["B": "2"])
+    }
+
+    @Test func multiLineValueIgnoresEscapedQuotesWhileSkipping() {
+        let pairs = DotEnv.parse("K='a\nX=\\'\nY=b'\nNEXT=1\n")
+        #expect(pairs.map(\.key) == ["NEXT"])
+    }
+
+    @Test func unclosedMultiLineValueSkipsToTheEnd() {
+        #expect(DotEnv.parse("A=1\nK=\"open\nB=2\n").map(\.key) == ["A"])
+    }
+
+    @Test func byteOrderMarkIsIgnored() throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("\u{FEFF}A=1\n", to: ".env")
+        #expect(DotEnv.inspect(directory: directory.path) == DotEnvLoad(values: ["A": "1"], skipped: []))
+    }
+
+    @Test func laterSkipRemovesAnEarlierValue() throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("A=1\nB=1\n", to: ".env")
+        try directory.write("A=${X}\n", to: ".env.local")
+        let load = DotEnv.inspect(directory: directory.path)
+        #expect(load.values == ["B": "1"])
+        #expect(load.skipped == [DotEnvSkip(file: ".env.local", key: "A", reason: "variable expansion")])
+    }
+
+    @Test func laterDefinitionRestoresASkippedKey() throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("A=${X}\nB=x # c\n", to: ".env")
+        try directory.write("A=2\n", to: ".env.development")
+        let load = DotEnv.inspect(directory: directory.path)
+        #expect(load.values == ["A": "2"])
+        #expect(load.skipped == [DotEnvSkip(file: ".env", key: "B", reason: "inline comment")])
+    }
+
+    @Test func loadIsTheValuesOfInspect() throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("A=1\nB=${A}\nC=\"c\"\n", to: ".env")
+        try directory.write("D=4 # x\nE='e'\n", to: ".env.local")
+        let load = DotEnv.inspect(directory: directory.path)
+        #expect(DotEnv.load(directory: directory.path) == load.values)
+        #expect(load.values == ["A": "1", "C": "c", "E": "e"])
     }
 
     @Test func parseKeepsALineOf65535Bytes() {
