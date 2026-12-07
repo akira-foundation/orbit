@@ -20,6 +20,12 @@ struct DotEnvTests {
         ("D=\"open", "D", "multi-line value"),
         ("E=plain\t# note", "E", "inline comment"),
         ("=x", "", "invalid key"),
+        ("F= # note", "F", "inline comment"),
+        ("G=#note", "G", "inline comment"),
+        ("H='${X}'", "H", "variable expansion"),
+        ("MY-KEY=x", "MY-KEY", "invalid key"),
+        (".A=x", ".A", "invalid key"),
+        ("A B=x", "A B", "invalid key"),
     ])
     func inspectSkipsWhatItDoesNotUnderstand(line: String, key: String, reason: String) throws {
         let directory = try TemporaryDirectory()
@@ -41,6 +47,33 @@ struct DotEnvTests {
         let load = DotEnv.inspect(directory: directory.path)
         #expect(load.values == ["NEXT": "1"])
         #expect(load.skipped == [DotEnvSkip(file: ".env", key: "KEY", reason: "multi-line value")])
+    }
+
+    @Test func quotedValuesKeepEscapedBackslashesAndHashes() {
+        let pairs = DotEnv.parse("_I=\"C:\\\\\"\nJ=\"a # b\"\n")
+        #expect(pairs.map(\.key) == ["_I", "J"])
+        #expect(pairs.map(\.value) == ["C:\\\\", "a # b"])
+    }
+
+    @Test func multiLineValueClosesOnlyOnTheSameQuote() {
+        #expect(DotEnv.parse("K=\"a\nX='\nY=b\"\nNEXT=1\n").map(\.key) == ["NEXT"])
+    }
+
+    @Test func repeatedSkipsAreAllReported() throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("A=${X}\n", to: ".env")
+        try directory.write("A=x # c\n", to: ".env.local")
+        #expect(
+            DotEnv.inspect(directory: directory.path).skipped == [
+                DotEnvSkip(file: ".env", key: "A", reason: "variable expansion"),
+                DotEnvSkip(file: ".env.local", key: "A", reason: "inline comment"),
+            ])
+    }
+
+    @Test func readDropsWhatItSkips() throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("A=1\nA=${X}\nB=2\n", to: ".env")
+        #expect(ProjectEnvFile.read(directory: directory.path) == ["B": "2"])
     }
 
     @Test func multiLineValueIgnoresEscapedQuotesWhileSkipping() {

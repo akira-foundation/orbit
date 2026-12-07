@@ -106,7 +106,7 @@ enum DotEnv {
             }
             return (key: key, value: String(inner[..<closing]), reason: nil)
         }
-        if value.contains(" #") || value.contains("\t#") {
+        if value.hasPrefix("#") || value.contains(" #") || value.contains("\t#") {
             return (key: key, value: value, reason: "inline comment")
         }
         return (key: key, value: value, reason: nil)
