@@ -8,8 +8,13 @@ public struct DataDirectory: Sendable, Equatable {
     }
 
     public static func standard(_ environment: OrbitEnvironment) -> DataDirectory {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return DataDirectory(root: base.appendingPathComponent(environment.dataDirectoryName, isDirectory: true))
+        within(
+            FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0],
+            environment: environment)
+    }
+
+    public static func within(_ base: URL, environment: OrbitEnvironment) -> DataDirectory {
+        DataDirectory(root: base.appendingPathComponent(environment.dataDirectoryName, isDirectory: true))
     }
 
     public var services: URL {
@@ -22,5 +27,9 @@ public struct DataDirectory: Sendable, Equatable {
 
     public var runtimesConfig: URL {
         root.appendingPathComponent("runtimes.json", isDirectory: false)
+    }
+
+    public var database: URL {
+        root.appendingPathComponent("orbit.sqlite", isDirectory: false)
     }
 }

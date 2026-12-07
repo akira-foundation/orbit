@@ -15,13 +15,11 @@ public actor Store {
     }
 
     public static func databaseURL(in base: URL, environment: OrbitEnvironment) -> URL {
-        base.appendingPathComponent(environment.dataDirectoryName, isDirectory: true)
-            .appendingPathComponent("orbit.sqlite")
+        DataDirectory.within(base, environment: environment).database
     }
 
     public static func defaultPath(environment: OrbitEnvironment) throws -> String {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let url = databaseURL(in: base, environment: environment)
+        let url = DataDirectory.standard(environment).database
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         return url.path
