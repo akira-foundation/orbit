@@ -26,7 +26,7 @@ public struct LoopbackEndpointReserver: EndpointReserving {
 
     private static func listenOnIPv4Loopback() throws -> (socket: Int32, port: Int) {
         let descriptor = socket(AF_INET, SOCK_STREAM, 0)
-        guard descriptor >= 0 else { throw RuntimeError.message("reserve IPv4 loopback: \(errno)") }
+        guard descriptor >= 0 else { throw ipv4Failure(errno) }
         _ = fcntl(descriptor, F_SETFD, FD_CLOEXEC)
         var address = sockaddr_in()
         address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
@@ -42,9 +42,13 @@ public struct LoopbackEndpointReserver: EndpointReserving {
         guard bound else {
             let failure = errno
             close(descriptor)
-            throw RuntimeError.message("reserve IPv4 loopback: \(failure)")
+            throw ipv4Failure(failure)
         }
         return (descriptor, Int(UInt16(bigEndian: address.sin_port)))
+    }
+
+    static func ipv4Failure(_ code: Int32) -> RuntimeError {
+        RuntimeError.message("reserve IPv4 loopback: \(String(cString: strerror(code)))")
     }
 
     static func bindIPv6Loopback(port: Int) -> Int32 {

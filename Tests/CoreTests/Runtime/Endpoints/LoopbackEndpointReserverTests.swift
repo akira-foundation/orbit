@@ -66,6 +66,12 @@ struct LoopbackEndpointReserverTests {
         #expect(LoopbackEndpointReserver.attempts == 32)
     }
 
+    @Test func ipv4FailureNamesTheSystemError() {
+        #expect(
+            LoopbackEndpointReserver.ipv4Failure(EMFILE)
+                == RuntimeError.message("reserve IPv4 loopback: Too many open files"))
+    }
+
     @Test func probeReceivesTheReservedPort() throws {
         let probed = Mutex<[Int]>([])
         let reserver = LoopbackEndpointReserver { port in
