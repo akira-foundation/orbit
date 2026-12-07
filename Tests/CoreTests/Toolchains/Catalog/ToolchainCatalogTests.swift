@@ -33,7 +33,7 @@ import Testing
         let engines =
             ToolchainCatalog.node + ToolchainCatalog.php + ToolchainCatalog.python + [ToolchainCatalog.composer]
         let families = Set(engines.map(\.family))
-        #expect(families.isSubset(of: ["node", "php", "python", "composer"]))
+        #expect(families == ["node", "php", "python", "composer"])
         #expect(ToolchainCatalog.platform == "darwin/arm64")
     }
 
