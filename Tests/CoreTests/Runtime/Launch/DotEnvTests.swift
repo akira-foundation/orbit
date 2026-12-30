@@ -166,6 +166,16 @@ struct DotEnvTests {
         #expect(pairs.map(\.value) == ["x y", "z"])
     }
 
+    @Test func inspectSkipsLinesThatAreNotUTF8() throws {
+        let directory = try TemporaryDirectory()
+        let bytes =
+            Data("A=1\nNAME=caf".utf8) + Data([0xE9]) + Data("\n# ".utf8) + Data([0xE9]) + Data("\nB=café\n".utf8)
+        try bytes.write(to: URL(filePath: directory.path + "/.env"))
+        let load = DotEnv.inspect(directory: directory.path)
+        #expect(load.values == ["A": "1", "B": "café"])
+        #expect(load.skipped == [DotEnvSkip(file: ".env", key: "NAME", reason: "invalid encoding")])
+    }
+
     @Test func parseReadsCRLFLines() {
         let pairs = DotEnv.parse("A=1\r\nB=2\r\n")
         #expect(pairs.map(\.key) == ["A", "B"])

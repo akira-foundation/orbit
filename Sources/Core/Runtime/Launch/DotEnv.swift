@@ -9,7 +9,9 @@ enum DotEnv {
     private static let byteOrderMark: [UInt8] = [0xEF, 0xBB, 0xBF]
 
     static func parse(_ text: String) -> [(key: String, value: String)] {
-        entries(text).compactMap { entry in entry.reason == nil ? (key: entry.key, value: entry.value) : nil }
+        entries(Data(text.utf8))
+            .filter { $0.reason == nil }
+            .map { (key: $0.key, value: $0.value) }
     }
 
     static func inspect(directory: String) -> DotEnvLoad {
@@ -34,7 +36,7 @@ enum DotEnv {
         guard let data = FileManager.default.contents(atPath: path) else {
             return
         }
-        for entry in entries(String(decoding: data, as: UTF8.self)) {
+        for entry in entries(data) {
             if let reason = entry.reason {
                 load.values[entry.key] = nil
                 load.skipped.append(DotEnvSkip(file: file, key: entry.key, reason: reason))
@@ -45,16 +47,16 @@ enum DotEnv {
         }
     }
 
-    private static func entries(_ text: String) -> [(key: String, value: String, reason: String?)] {
-        var bytes = text.utf8[...]
+    private static func entries(_ content: Data) -> [(key: String, value: String, reason: String?)] {
+        var bytes = content
         if bytes.starts(with: byteOrderMark) {
             bytes = bytes.dropFirst(byteOrderMark.count)
         }
         var entries: [(key: String, value: String, reason: String?)] = []
         var openQuote: Character?
         for lineBytes in bytes.split(separator: newline, omittingEmptySubsequences: false) {
-            let content = lineBytes.last == carriageReturn ? lineBytes.dropLast() : lineBytes
-            let line = String(decoding: content, as: UTF8.self)
+            let lineContent = lineBytes.last == carriageReturn ? lineBytes.dropLast() : lineBytes
+            let line = String(decoding: lineContent, as: UTF8.self)
             if let quote = openQuote {
                 if firstUnescaped(quote, in: line[...]) != nil {
                     openQuote = nil
@@ -67,6 +69,10 @@ enum DotEnv {
             openQuote = unclosedQuote(in: assignment.value)
             if lineBytes.count >= maximumLineLength {
                 entries.append((key: assignment.key, value: assignment.value, reason: "line too long"))
+                continue
+            }
+            if String(validating: lineContent, as: UTF8.self) == nil {
+                entries.append((key: assignment.key, value: assignment.value, reason: "invalid encoding"))
                 continue
             }
             entries.append(entry(key: assignment.key, value: assignment.value))
