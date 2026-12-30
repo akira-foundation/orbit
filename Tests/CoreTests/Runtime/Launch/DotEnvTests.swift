@@ -124,10 +124,25 @@ struct DotEnvTests {
         #expect(pairs.map(\.key) == ["A", "BIG", "B"])
     }
 
-    @Test func parseStopsAtALineOf65536Bytes() {
+    @Test func parseSkipsALineOf65536BytesAndReadsOn() {
         let line = "BIG=" + String(repeating: "x", count: 65_536 - 4)
         let pairs = DotEnv.parse("A=1\n\(line)\nB=2\n")
-        #expect(pairs.map(\.key) == ["A"])
+        #expect(pairs.map(\.key) == ["A", "B"])
+    }
+
+    @Test func inspectReportsAnOversizedLineAndReadsOn() throws {
+        let directory = try TemporaryDirectory()
+        let line = "BIG=" + String(repeating: "x", count: 1024 * 1024)
+        try directory.write("A=1\nBIG=small\n\(line)\nB=1\n", to: ".env")
+        let load = DotEnv.inspect(directory: directory.path)
+        #expect(load.values == ["A": "1", "B": "1"])
+        #expect(load.skipped == [DotEnvSkip(file: ".env", key: "BIG", reason: "line too long")])
+    }
+
+    @Test func oversizedLinesKeepTrackOfMultiLineValues() {
+        let filler = String(repeating: "x", count: 65_536)
+        #expect(DotEnv.parse("K=\"\(filler)\nIN=1\nend\"\nNEXT=1\n").map(\.key) == ["NEXT"])
+        #expect(DotEnv.parse("K=\"open\nIN=1\n\(filler)\"\nNEXT=1\n").map(\.key) == ["NEXT"])
     }
 
     @Test func parseReadsCRLFLines() {
