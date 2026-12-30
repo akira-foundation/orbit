@@ -21,7 +21,7 @@ public struct LsofRunner: Sendable {
             process = try PosixSpawner.spawn(
                 SpawnRequest(
                     executable: executable.path(percentEncoded: false),
-                    arguments: ["-nP", "-a", "-iTCP@\(address)", "-sTCP:LISTEN", "-Fp"],
+                    arguments: ["-w", "-nP", "-a", "-iTCP@\(address)", "-sTCP:LISTEN", "-Fp"],
                     environment: EnvironmentList(Self.environment.map { "\($0.key)=\($0.value)" }),
                     group: .inherit, captureOutput: true))
         } catch {
@@ -34,7 +34,7 @@ public struct LsofRunner: Sendable {
         let status = process.waitForExit()
         let standardOutput = String(decoding: captured[0], as: UTF8.self)
         let standardError = String(decoding: captured[1], as: UTF8.self)
-        guard standardError.isEmpty else {
+        guard status == .exited(0) || standardError.isEmpty else {
             throw RuntimeError.message(
                 "inspect listener \(address): \(standardError.trimmingCharacters(in: .whitespacesAndNewlines))"
             )
