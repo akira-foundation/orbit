@@ -79,7 +79,7 @@ enum DotEnv {
         if line.isEmpty || line.hasPrefix("#") {
             return nil
         }
-        if line.hasPrefix("export ") {
+        if line.hasPrefix("export ") || line.hasPrefix("export\t") {
             line = String(line.dropFirst("export ".count))
         }
         guard let separator = line.firstIndex(of: "=") else {

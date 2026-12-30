@@ -26,6 +26,11 @@ struct DotEnvTests {
         ("MY-KEY=x", "MY-KEY", "invalid key"),
         (".A=x", ".A", "invalid key"),
         ("A B=x", "A B", "invalid key"),
+        ("KEY=\"${X}", "KEY", "multi-line value"),
+        ("1BAD=\"open", "1BAD", "invalid key"),
+        ("1BAD=${X}", "1BAD", "invalid key"),
+        ("Q=\"${X}\" # note", "Q", "variable expansion"),
+        ("U=${X} # note", "U", "variable expansion"),
     ])
     func inspectSkipsWhatItDoesNotUnderstand(line: String, key: String, reason: String) throws {
         let directory = try TemporaryDirectory()
@@ -143,6 +148,22 @@ struct DotEnvTests {
         let filler = String(repeating: "x", count: 65_536)
         #expect(DotEnv.parse("K=\"\(filler)\nIN=1\nend\"\nNEXT=1\n").map(\.key) == ["NEXT"])
         #expect(DotEnv.parse("K=\"open\nIN=1\n\(filler)\"\nNEXT=1\n").map(\.key) == ["NEXT"])
+    }
+
+    @Test func invalidKeyThatOpensAQuoteStillSkipsItsContinuation() {
+        #expect(DotEnv.parse("1BAD=\"open\nIN=1\nend\"\nNEXT=1\n").map(\.key) == ["NEXT"])
+    }
+
+    @Test func parseAcceptsAnyBlankAfterExport() {
+        let pairs = DotEnv.parse("export EMPTY=\nexport\tA=1\nexport \t B=2\nexported=3\n")
+        #expect(pairs.map(\.key) == ["EMPTY", "A", "B", "exported"])
+        #expect(pairs.map(\.value) == ["", "1", "2", "3"])
+    }
+
+    @Test func parseReadsCRLFInsideQuotesAndMultiLineValues() {
+        let pairs = DotEnv.parse("A=\"x y\"\r\nK=\"open\r\nIN=1\r\nend\"\r\nB='z'\r\n")
+        #expect(pairs.map(\.key) == ["A", "B"])
+        #expect(pairs.map(\.value) == ["x y", "z"])
     }
 
     @Test func parseReadsCRLFLines() {
