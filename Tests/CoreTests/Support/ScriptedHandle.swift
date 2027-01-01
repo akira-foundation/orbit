@@ -10,6 +10,8 @@ final class ScriptedHandle: SupervisorHandle {
         var waiters: [CheckedContinuation<Void, Never>] = []
         var waitFailure: RuntimeError?
         var verifyFailure: RuntimeError?
+        var terminationFailure: RuntimeError?
+        var terminations: [Duration] = []
     }
 
     let identity: ProcessIdentity
@@ -43,6 +45,13 @@ final class ScriptedHandle: SupervisorHandle {
         get { state.withLock { $0.verifyFailure } }
         set { state.withLock { $0.verifyFailure = newValue } }
     }
+
+    var terminationFailure: RuntimeError? {
+        get { state.withLock { $0.terminationFailure } }
+        set { state.withLock { $0.terminationFailure = newValue } }
+    }
+
+    var terminations: [Duration] { state.withLock { $0.terminations } }
 
     func write(_ line: String, to stream: LogStream = .stdout) {
         try? (stream == .stderr ? stderrWriter : stdoutWriter).write(contentsOf: Data((line + "\n").utf8))
@@ -85,6 +94,13 @@ final class ScriptedHandle: SupervisorHandle {
 
     func verifyEmpty(within limit: Duration) async throws {
         if let failure = verifyFailure {
+            throw failure
+        }
+    }
+
+    func terminateRemainingMembers(grace: Duration) async throws {
+        state.withLock { $0.terminations.append(grace) }
+        if let failure = terminationFailure {
             throw failure
         }
     }

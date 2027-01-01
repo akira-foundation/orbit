@@ -1,4 +1,5 @@
 import Darwin
+import Synchronization
 import Testing
 
 @testable import Core
@@ -61,6 +62,24 @@ struct ProcessReaperTests {
     @Test func waitpidFailureIsUnknownRatherThanAnExit() async throws {
         let reaper = ProcessReaper(pid: 1)
         #expect(try await reaper.exitStatus() == .unknown(ECHILD))
+    }
+
+    @Test func inspectionBeforeReapingSeesTheExitedProcessStillHoldingItsPID() async throws {
+        let input = try PosixSpawner.makePipe()
+        defer { close(input.read) }
+        let process = try PosixSpawner.spawn(
+            SpawnRequest(
+                executable: "/bin/sh", arguments: ["-c", "read _; exit 7"], environment: EnvironmentList([]),
+                standardInput: input.read))
+        let signalled = Mutex<Int32?>(nil)
+        let pid = process.pid
+        process.reaper.beforeReaping { signalled.withLock { $0 = kill(pid, 0) } }
+
+        close(input.write)
+
+        #expect(try await process.exitStatus() == .exited(7))
+        #expect(signalled.withLock { $0 } == 0)
+        #expect(kill(pid, 0) == -1)
     }
 
     private func waitForWaiters(_ count: Int, on process: SpawnedProcess) async throws {

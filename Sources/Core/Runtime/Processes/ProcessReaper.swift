@@ -8,6 +8,8 @@ final class ProcessReaper: Sendable {
 
     init(pid: Int32) {
         let thread = Thread { [self] in
+            Self.waitUntilExited(pid)
+            state.withLock { $0.inspection }?()
             finish(with: Self.wait(for: pid))
         }
         thread.name = "orbit.reaper.\(pid)"
@@ -20,6 +22,10 @@ final class ProcessReaper: Sendable {
 
     func reapedStatus() -> ExitStatus? {
         state.withLock { $0.status }
+    }
+
+    func beforeReaping(_ inspect: @escaping @Sendable () -> Void) {
+        state.withLock { $0.inspection = inspect }
     }
 
     func waitForExit() -> ExitStatus {
@@ -72,12 +78,20 @@ final class ProcessReaper: Sendable {
     private func finish(with status: ExitStatus) {
         let waiters = state.withLock { state in
             state.status = status
+            state.inspection = nil
             state.cancelled.removeAll()
             defer { state.waiters.removeAll() }
             return Array(state.waiters.values)
         }
         reaped.signal()
         waiters.forEach { $0.resume(returning: status) }
+    }
+
+    private static func waitUntilExited(_ pid: Int32) {
+        var info = siginfo_t()
+        while waitid(P_PID, id_t(pid), &info, WEXITED | WNOWAIT) == -1, errno == EINTR {
+            continue
+        }
     }
 
     private static func wait(for pid: Int32) -> ExitStatus {

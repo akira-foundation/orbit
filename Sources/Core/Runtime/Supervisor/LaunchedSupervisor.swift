@@ -9,6 +9,7 @@ final class LaunchedSupervisor: SupervisorHandle {
     private let process: SpawnedProcess
     private let control: Int32
     private let inspector: any ProcessInspector
+    private let remaining = Mutex<[ProcessIdentity]>([])
     private let stopped = Mutex<Result<Void, RuntimeError>?>(nil)
 
     init(process: SpawnedProcess, control: Int32, identity: ProcessIdentity, inspector: any ProcessInspector) {
@@ -16,6 +17,7 @@ final class LaunchedSupervisor: SupervisorHandle {
         self.control = control
         self.identity = identity
         self.inspector = inspector
+        process.reaper.beforeReaping { [weak self] in self?.recordRemainingMembers() }
     }
 
     deinit {
@@ -61,5 +63,15 @@ final class LaunchedSupervisor: SupervisorHandle {
 
     private static func isEmpty(_ listing: ProcessListing) -> Bool {
         listing.identities.isEmpty && listing.unsettled.isEmpty
+    }
+
+    func terminateRemainingMembers(grace: Duration) async throws {
+        try await OrphanedGroupCleanup.run(
+            pgid: identity.pgid, known: remaining.withLock { $0 }, inspector: inspector, grace: grace)
+    }
+
+    private func recordRemainingMembers() {
+        let members = (try? inspector.groupListing(identity.pgid).identities) ?? []
+        remaining.withLock { $0 = members.filter { $0.pid != identity.pid } }
     }
 }
