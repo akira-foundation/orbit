@@ -54,7 +54,7 @@ enum DotEnv {
         }
         var entries: [(key: String, value: String, reason: String?)] = []
         var openQuote: Character?
-        for lineBytes in bytes.split(separator: newline, omittingEmptySubsequences: false) {
+        for (index, lineBytes) in bytes.split(separator: newline, omittingEmptySubsequences: false).enumerated() {
             let lineContent = lineBytes.last == carriageReturn ? lineBytes.dropLast() : lineBytes
             let line = String(decoding: lineContent, as: UTF8.self)
             if let quote = openQuote {
@@ -67,15 +67,16 @@ enum DotEnv {
                 continue
             }
             openQuote = unclosedQuote(in: assignment.value)
+            let label = isValidKey(assignment.key) ? assignment.key : "line \(index + 1)"
             if lineBytes.count >= maximumLineLength {
-                entries.append((key: assignment.key, value: assignment.value, reason: "line too long"))
+                entries.append((key: label, value: assignment.value, reason: "line too long"))
                 continue
             }
             if String(validating: lineContent, as: UTF8.self) == nil {
-                entries.append((key: assignment.key, value: assignment.value, reason: "invalid encoding"))
+                entries.append((key: label, value: assignment.value, reason: "invalid encoding"))
                 continue
             }
-            entries.append(entry(key: assignment.key, value: assignment.value))
+            entries.append(entry(key: label, value: assignment.value))
         }
         return entries
     }

@@ -15,20 +15,20 @@ struct DotEnvTests {
         ("A=\"one\" # note", "A", "unbalanced quotes"),
         ("B=plain # note", "B", "inline comment"),
         ("KEY=\"-----BEGIN KEY-----", "KEY", "multi-line value"),
-        ("1BAD=x", "1BAD", "invalid key"),
+        ("1BAD=x", "line 2", "invalid key"),
         ("C='a'b'", "C", "unbalanced quotes"),
         ("D=\"open", "D", "multi-line value"),
         ("E=plain\t# note", "E", "inline comment"),
-        ("=x", "", "invalid key"),
+        ("=x", "line 2", "invalid key"),
         ("F= # note", "F", "inline comment"),
         ("G=#note", "G", "inline comment"),
         ("H='${X}'", "H", "variable expansion"),
-        ("MY-KEY=x", "MY-KEY", "invalid key"),
-        (".A=x", ".A", "invalid key"),
-        ("A B=x", "A B", "invalid key"),
+        ("MY-KEY=x", "line 2", "invalid key"),
+        (".A=x", "line 2", "invalid key"),
+        ("A B=x", "line 2", "invalid key"),
         ("KEY=\"${X}", "KEY", "multi-line value"),
-        ("1BAD=\"open", "1BAD", "invalid key"),
-        ("1BAD=${X}", "1BAD", "invalid key"),
+        ("1BAD=\"open", "line 2", "invalid key"),
+        ("1BAD=${X}", "line 2", "invalid key"),
         ("Q=\"${X}\" # note", "Q", "variable expansion"),
         ("U=${X} # note", "U", "variable expansion"),
     ])
@@ -174,6 +174,40 @@ struct DotEnvTests {
         let load = DotEnv.inspect(directory: directory.path)
         #expect(load.values == ["A": "1", "B": "café"])
         #expect(load.skipped == [DotEnvSkip(file: ".env", key: "NAME", reason: "invalid encoding")])
+    }
+
+    @Test func invalidKeysNeverCarryTheTextOfTheLine() throws {
+        let directory = try TemporaryDirectory()
+        let pem = "KEY=-----BEGIN KEY-----\nMIIB+abc/def==\nq/Zz9=\n-----END KEY-----\n"
+        try directory.write(pem + "CONFIG={\n  \"token\": \"abc=def\"\n}\n", to: ".env")
+        #expect(
+            DotEnv.inspect(directory: directory.path).skipped == [
+                DotEnvSkip(file: ".env", key: "line 2", reason: "invalid key"),
+                DotEnvSkip(file: ".env", key: "line 3", reason: "invalid key"),
+                DotEnvSkip(file: ".env", key: "line 6", reason: "invalid key"),
+            ])
+    }
+
+    @Test func lineNumbersCountBlankCommentAndContinuationLines() throws {
+        let directory = try TemporaryDirectory()
+        try directory.write("\n# c\nK=\"open\nend\"\nMY-KEY=x\n", to: ".env")
+        #expect(
+            DotEnv.inspect(directory: directory.path).skipped == [
+                DotEnvSkip(file: ".env", key: "K", reason: "multi-line value"),
+                DotEnvSkip(file: ".env", key: "line 5", reason: "invalid key"),
+            ])
+    }
+
+    @Test func otherReasonsNameTheLineWhenTheKeyIsInvalid() throws {
+        let directory = try TemporaryDirectory()
+        let oversized = "a/b=" + String(repeating: "x", count: 65_536)
+        try (Data("\(oversized)\nc/d=".utf8) + Data([0xE9]) + Data("\n".utf8))
+            .write(to: URL(filePath: directory.path + "/.env"))
+        #expect(
+            DotEnv.inspect(directory: directory.path).skipped == [
+                DotEnvSkip(file: ".env", key: "line 1", reason: "line too long"),
+                DotEnvSkip(file: ".env", key: "line 2", reason: "invalid encoding"),
+            ])
     }
 
     @Test func parseReadsCRLFLines() {
