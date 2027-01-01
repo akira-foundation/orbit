@@ -80,4 +80,45 @@ struct RuntimeManagerUnfinishedStopTests {
         #expect(harness.services.stopped.isEmpty)
         current.exit()
     }
+
+    @Test func theServicesOfAnUnfinishedStopAreStoppedOnce() async throws {
+        let (harness, handle) = try await runningPastItsStop()
+        try? await harness.manager.stop(ManagerHarness.projectID)
+
+        handle.exit()
+        #expect(await Poll.until { await harness.manager.supervising.isEmpty })
+        #expect(harness.services.stopped == [ManagerHarness.projectID])
+        #expect(await harness.manager.unfinishedStops.isEmpty)
+    }
+
+    @Test func closeStopsTheServicesOfARuntimeThatOutlivesIt() async throws {
+        let harness = try await ManagerHarness(stopIgnoredAt: [0])
+        try await harness.manager.start(ManagerHarness.projectID)
+        let handle = try await harness.startRunning(0)
+
+        let close = Task { await harness.manager.close() }
+        #expect(await harness.clock.waitForPending(RuntimeManager.stopAllTimeout))
+        harness.clock.advance(by: 3)
+        await close.value
+
+        #expect(harness.services.stopped == [ManagerHarness.projectID])
+        handle.exit()
+        #expect(await Poll.until { await harness.manager.supervising.isEmpty })
+        #expect(harness.services.stopped == [ManagerHarness.projectID])
+    }
+
+    @Test func aLaunchThatOutlivesItsStopKeepsTheServicesUntilItsGroupIsGone() async throws {
+        let harness = try await ManagerHarness(
+            initialStatus: .error, stopIgnoredAt: [0], instantStopPolls: true)
+        harness.launcher.holdLaunches()
+        let start = Task { try await harness.manager.start(ManagerHarness.projectID) }
+        #expect(await Poll.until { harness.launcher.heldLaunches == 1 })
+        try await harness.manager.stop(ManagerHarness.projectID)
+        harness.launcher.releaseLaunches()
+        try await start.value
+
+        #expect(harness.services.stopped.isEmpty)
+        try await harness.launcher.handle(0).exit()
+        #expect(await Poll.until { harness.services.stopped == [ManagerHarness.projectID] })
+    }
 }

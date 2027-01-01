@@ -66,10 +66,10 @@ extension RuntimeManager {
             session.setShutdownError(failure)
         }
         await finalize(session, failure, requested: requested, cleanupError: cleanupError)
-        supervising.removeValue(forKey: session.sessionID)
-        if unfinishedStops.remove(session.sessionID) != nil, isCurrent(session) {
-            await services.projectStopped(id: session.projectID)
+        if unfinishedStops.remove(session.sessionID) != nil {
+            await stopServices(of: session)
         }
+        supervising.removeValue(forKey: session.sessionID)
     }
 
     private func forgetAttemptsAfterStableRun(_ session: RuntimeSession) {

@@ -6,6 +6,7 @@ extension RuntimeManager {
             return
         }
         session.requestStop()
+        unfinishedStops.remove(session.sessionID)
         var polls = Int(Self.stopLimit / Self.stopPoll)
         while polls > 0 && !isSettled(session) {
             polls -= 1
@@ -25,7 +26,7 @@ extension RuntimeManager {
         }
         if let error = session.shutdownError {
             await persist(.error, session)
-            await services.projectStopped(id: projectID)
+            await stopServices(of: session)
             throw error
         }
         await settleStop(session)
@@ -35,6 +36,11 @@ extension RuntimeManager {
         if session.status == .stopped {
             await persist(.stopped, session)
         }
+        await stopServices(of: session)
+    }
+
+    func stopServices(of session: RuntimeSession) async {
+        guard isCurrent(session) else { return }
         await services.projectStopped(id: session.projectID)
     }
 
@@ -75,6 +81,9 @@ extension RuntimeManager {
         restarts.values.forEach { $0.cancel() }
         restarts.removeAll()
         await stopAll()
+        for session in supervising.values where unfinishedStops.remove(session.sessionID) != nil {
+            await stopServices(of: session)
+        }
         watchdogs.values.forEach { $0.cancel() }
         watchdogs.removeAll()
         await events.close()

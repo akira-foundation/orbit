@@ -59,10 +59,12 @@ struct RuntimeManagerStopTests {
         await stopAll.value
 
         #expect(await harness.status("p2") == .running)
+        #expect(harness.services.stopped == ["p1"])
         #expect(stubborn.stopCalls == 1)
         #expect(harness.inspector.signals.map(\.0) == [4101])
         #expect(harness.inspector.signals.map(\.1) == [.terminate])
         stubborn.exit()
+        #expect(await Poll.until { harness.services.stopped == ["p1", "p2"] })
     }
 
     @Test func closeCancelsPendingRestartsBeforeStoppingTheRest() async throws {

@@ -76,6 +76,10 @@ extension RuntimeManager {
     private func endLaunch(_ session: RuntimeSession) async {
         launching.remove(session.sessionID)
         guard abandonedLaunches.remove(session.sessionID) != nil else { return }
+        guard supervising[session.sessionID] == nil else {
+            unfinishedStops.insert(session.sessionID)
+            return
+        }
         await settleStop(session)
     }
 
