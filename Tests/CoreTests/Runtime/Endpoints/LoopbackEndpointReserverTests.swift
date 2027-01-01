@@ -5,6 +5,8 @@ import Testing
 @testable import Core
 
 struct LoopbackEndpointReserverTests {
+    private static let portAttempts = 8
+
     @Test(.enabled(if: Self.hasIPv6Loopback()))
     func reservesIPv4LoopbackAvoidingAnIPv6Conflict() throws {
         let occupied = try #require(Self.listenOnIPv6Loopback())
@@ -21,11 +23,39 @@ struct LoopbackEndpointReserverTests {
     func defaultProbeReportsAnOccupiedIPv6Port() throws {
         let occupied = try #require(Self.listenOnIPv6Loopback())
         defer { close(occupied.descriptor) }
-        let ipv4 = try TestListener.open()
-        defer { ipv4.close() }
 
         #expect(LoopbackEndpointReserver.bindIPv6Loopback(port: occupied.port) == EADDRINUSE)
-        #expect(LoopbackEndpointReserver.bindIPv6Loopback(port: ipv4.port) == 0)
+    }
+
+    @Test(.enabled(if: Self.hasIPv6Loopback()))
+    func defaultProbeAcceptsAPortTakenOnlyOnIPv4() throws {
+        let accepted = try (0..<Self.portAttempts).contains { _ in
+            let ipv4 = try TestListener.open()
+            defer { ipv4.close() }
+            return LoopbackEndpointReserver.bindIPv6Loopback(port: ipv4.port) == 0
+        }
+        #expect(accepted)
+    }
+
+    @Test(.enabled(if: Self.hasIPv6Loopback()))
+    func defaultProbeReleasesThePort() throws {
+        let released = try (0..<Self.portAttempts).contains { _ in
+            let ipv4 = try TestListener.open()
+            defer { ipv4.close() }
+            return LoopbackEndpointReserver.bindIPv6Loopback(port: ipv4.port) == 0
+                && LoopbackEndpointReserver.bindIPv6Loopback(port: ipv4.port) == 0
+        }
+        #expect(released)
+    }
+
+    @Test func reservedPortIsFreeForTheDevServer() throws {
+        let released = try (0..<Self.portAttempts).contains { _ in
+            let endpoint = try LoopbackEndpointReserver { _ in 0 }.reserve()
+            guard let server = try? TestListener.open(port: endpoint.port) else { return false }
+            server.close()
+            return true
+        }
+        #expect(released)
     }
 
     @Test func ipv6CollisionRetriesAndMissingIPv6Accepts() throws {
