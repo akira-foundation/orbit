@@ -31,6 +31,10 @@ struct DotEnvTests {
         ("1BAD=${X}", "line 2", "invalid key"),
         ("Q=\"${X}\" # note", "Q", "variable expansion"),
         ("U=${X} # note", "U", "variable expansion"),
+        ("N=abc\0def", "N", "null byte"),
+        ("N=\"abc\0\"", "N", "null byte"),
+        ("N=${X}\0", "N", "null byte"),
+        ("N=\"open\0", "N", "multi-line value"),
     ])
     func inspectSkipsWhatItDoesNotUnderstand(line: String, key: String, reason: String) throws {
         let directory = try TemporaryDirectory()

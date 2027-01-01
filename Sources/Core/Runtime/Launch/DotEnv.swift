@@ -109,6 +109,9 @@ enum DotEnv {
         if unclosedQuote(in: value) != nil {
             return (key: key, value: value, reason: "multi-line value")
         }
+        if value.contains("\0") {
+            return (key: key, value: value, reason: "null byte")
+        }
         if value.contains("${") {
             return (key: key, value: value, reason: "variable expansion")
         }
