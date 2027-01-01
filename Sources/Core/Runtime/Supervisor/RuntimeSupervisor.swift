@@ -84,7 +84,7 @@ public enum RuntimeSupervisor {
         return identity
     }
 
-    private static func shutdown(
+    static func shutdown(
         _ trigger: SupervisorTrigger, child: SpawnedProcess, identity: ProcessIdentity,
         inspector: some ProcessInspector, grace: Duration
     ) async throws {

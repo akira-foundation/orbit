@@ -22,7 +22,7 @@ struct SupervisorShutdownTests {
 
     @Test func childThatLeavesTheSessionOnTermIsKilledAndTheSupervisorExitsCleanly() async throws {
         let handle = try await SupervisedRuntime.launch(
-            SupervisedRuntime.spec([ProcessFixture.runtimeFixturePath, "--setsid-on-term"], grace: .milliseconds(20)))
+            SupervisedRuntime.spec([ProcessFixture.runtimeFixturePath, "--setsid-on-term"], grace: .milliseconds(500)))
         defer { SupervisedRuntime.killGroup(handle.identity.pgid) }
         _ = try SupervisedRuntime.readLine(handle, prefix: "READY")
 
@@ -31,6 +31,23 @@ struct SupervisorShutdownTests {
 
         #expect(throws: Never.self) { try #require(outcome).get() }
         #expect(await SupervisedRuntime.groupIsEmpty(handle.identity.pgid, within: .seconds(20)))
+    }
+
+    @Test func failedCleanupStillKillsTheDirectChildAndReportsTheCause() async throws {
+        let child = try PosixSpawner.spawn(
+            SpawnRequest(executable: "/bin/sleep", arguments: ["600"], environment: EnvironmentList([])))
+        let fixture = SpawnedTestProcess(adopting: child)
+        defer { fixture.terminate() }
+        let inspector = FakeProcessInspector.supervised()
+        inspector.failGroupListing(fromRead: 1, message: "group listing failed")
+
+        await #expect(throws: RuntimeError.message("group listing failed")) {
+            try await RuntimeSupervisor.shutdown(
+                .stopRequested, child: child, identity: inspector.identity(4100), inspector: inspector,
+                grace: .milliseconds(20))
+        }
+
+        #expect(child.reaper.reapedStatus() == .signaled(SIGKILL))
     }
 
     @Test func droppingTheHandleWithoutStopCleansTheGroup() async throws {

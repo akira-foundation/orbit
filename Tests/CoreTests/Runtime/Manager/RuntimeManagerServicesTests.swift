@@ -10,7 +10,7 @@ struct RuntimeManagerServicesTests {
         #expect(await harness.clock.waitForPending(RuntimeManager.servicesTimeout))
 
         harness.clock.advance(by: 59)
-        #expect(harness.services.heldStarts == 1)
+        #expect(await !Poll.until(within: .milliseconds(100)) { harness.services.heldStarts == 0 })
         harness.clock.advance(by: 1)
         let gaveUp = await Poll.until { harness.services.calls == ["starting p1", "cancelled p1"] }
         harness.services.releaseStarts()

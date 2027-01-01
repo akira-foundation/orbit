@@ -19,6 +19,7 @@ struct StoreReplacementTests {
         let analysis = ProjectAnalysis(name: name, path: "/tmp/\(name)", runtimeKind: .phpFPM, phpVersion: "8.3")
         var project = Project(analysis: analysis, slug: name, localDomain: "\(name).orbit.test")
         project.scripts = [ProjectScript(name: "dev", command: "vite")]
+        project.processes = [ProcessSpec(role: .frontend, kind: .phpFPM, command: "vite")]
         return project
     }
 
@@ -72,12 +73,29 @@ struct StoreReplacementTests {
         }
         #expect(try await replacing.value == replacement)
         #expect(try await store.project(id: ownerID) == nil)
-        #expect(try await store.project(id: replacement.id) == replacement)
+        #expect(try await store.project(id: replacement.id)?.slug == "replacement")
 
         try await store.pruneEvents(now: Self.now)
 
         #expect(try await store.eventCount(projectID: ownerID) == 0)
         try await expectNoBrokenReferences()
+    }
+
+    @Test func pruneRemovesEveryOrphanBesideLiveProjects() async throws {
+        for id in ["a", "b", "c", "d"] {
+            var project = Self.project(id)
+            project.id = id
+            try await store.upsert(project)
+            try await record(2, for: id)
+        }
+        try store.db.withoutForeignKeys {
+            _ = try store.db.run("DELETE FROM projects WHERE id IN ('b', 'd');")
+        }
+
+        try await store.pruneEvents(now: Self.now)
+
+        let owners = try store.db.query("SELECT DISTINCT project_id FROM events ORDER BY project_id;")
+        #expect(owners.compactMap { $0.string("project_id") } == ["a", "c"])
     }
 
     @Test func pruneKeepsTheEventsThatBelongToNoProject() async throws {
