@@ -14,6 +14,6 @@ public struct ProcessIdentity: Sendable, Hashable {
     }
 
     func isSameProcess(as other: ProcessIdentity) -> Bool {
-        pid == other.pid && pgid == other.pgid && startID == other.startID
+        pid == other.pid && startID == other.startID
     }
 }

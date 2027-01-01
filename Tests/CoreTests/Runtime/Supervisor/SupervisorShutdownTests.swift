@@ -20,7 +20,7 @@ struct SupervisorShutdownTests {
         #expect(await SupervisedRuntime.groupIsEmpty(handle.identity.pgid, within: .seconds(20)))
     }
 
-    @Test func failedCleanupStillKillsTheDirectChildAndExits() async throws {
+    @Test func childThatLeavesTheSessionOnTermIsKilledAndTheSupervisorExitsCleanly() async throws {
         let handle = try await SupervisedRuntime.launch(
             SupervisedRuntime.spec([ProcessFixture.runtimeFixturePath, "--setsid-on-term"], grace: .milliseconds(20)))
         defer { SupervisedRuntime.killGroup(handle.identity.pgid) }
@@ -29,7 +29,7 @@ struct SupervisorShutdownTests {
         try handle.stop()
         let outcome = await SupervisedRuntime.waitBounded(handle, within: .seconds(10))
 
-        #expect(throws: RuntimeError.message("supervisor exit status 1")) { try #require(outcome).get() }
+        #expect(throws: Never.self) { try #require(outcome).get() }
         #expect(await SupervisedRuntime.groupIsEmpty(handle.identity.pgid, within: .seconds(20)))
     }
 

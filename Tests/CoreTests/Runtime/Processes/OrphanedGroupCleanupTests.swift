@@ -72,6 +72,13 @@ struct OrphanedGroupCleanupTests {
         #expect(!fake.isAlive(4101))
     }
 
+    @Test func aKnownMemberThatLeavesTheGroupIsStillKilled() async throws {
+        let fake = orphans([.init(pid: 4101, ignoresTerm: true, changeGroupAfterTerm: 9100)])
+        try await cleanUp(fake, known: [4101])
+        #expect(fake.signals.map(\.1) == [.terminate, .kill])
+        #expect(!fake.isAlive(4101))
+    }
+
     @Test func aSurvivorOfTheKillPhaseIsReportedWithTheSignalError() async {
         let fake = orphans([
             .init(pid: 4101, ignoresTerm: true, denySignalOnce: "signal denied", survivesKillForReads: .max)
