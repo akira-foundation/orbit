@@ -19,9 +19,15 @@ enum OrphanedGroupCleanup {
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: limit)
         var signalled: Set<Int32> = []
+        var expired = false
         while true {
             try members.refresh(inspector: inspector)
             guard !members.isEmpty else { return true }
+            guard !members.holdsOnlyStrangers else {
+                let pids = members.strangers.sorted().map(String.init).joined(separator: ", ")
+                throw RuntimeError.identityMismatch("group holds processes of unknown origin: \(pids)")
+            }
+            guard !expired else { return false }
             for member in members.signallable where !signalled.contains(member.pid) {
                 do {
                     try inspector.signal(member, signal)
@@ -33,7 +39,7 @@ enum OrphanedGroupCleanup {
                     errors.append(error)
                 }
             }
-            guard clock.now < deadline else { return false }
+            expired = clock.now >= deadline
             try await clock.sleep(for: OwnedMemberCleanup.pollInterval)
         }
     }

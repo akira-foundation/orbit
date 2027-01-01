@@ -1,52 +1,84 @@
 struct OrphanedMembers: Sendable {
+    private static let recordingAttempts = 10
+
     private let pgid: Int32
     private var known: [Int32: ProcessIdentity]
     private var unsettled: Set<Int32> = []
+    private(set) var strangers: Set<Int32> = []
 
     init(pgid: Int32, known: [ProcessIdentity]) {
         self.pgid = pgid
         self.known = Dictionary(known.map { ($0.pid, $0) }, uniquingKeysWith: { $1 })
     }
 
-    var isEmpty: Bool { known.isEmpty && unsettled.isEmpty }
+    static func recorded(
+        in pgid: Int32, except supervisorPID: Int32, inspector: any ProcessInspector
+    ) -> [ProcessIdentity] {
+        var members: [Int32: ProcessIdentity] = [:]
+        for _ in 0..<recordingAttempts {
+            guard let group = try? inspector.groupListing(pgid) else { continue }
+            let owned = group.identities.filter { $0.pid != supervisorPID }
+            let descendants = owned.compactMap { try? inspector.descendantListing(of: $0.pid) }
+            for identity in owned + descendants.flatMap(\.identities) {
+                members[identity.pid] = identity
+            }
+            guard !(group.unsettled + descendants.flatMap(\.unsettled)).isEmpty else { break }
+        }
+        return members.values.sorted { $0.pid < $1.pid }
+    }
+
+    var isEmpty: Bool { known.isEmpty && unsettled.isEmpty && strangers.isEmpty }
+
+    var holdsOnlyStrangers: Bool { known.isEmpty && unsettled.isEmpty && !strangers.isEmpty }
 
     var signallable: [ProcessIdentity] {
         known.values.filter { !unsettled.contains($0.pid) }.sorted { $0.pid < $1.pid }
     }
 
     mutating func refresh(inspector: any ProcessInspector) throws {
-        let listing = try inspector.groupListing(pgid)
         let previous = known
-        let groupIsOurs = try confirmKnown(inspector)
-        let joined = listing.identities.filter { previous[$0.pid]?.isSameProcess(as: $0) != true }
-        let unidentified = listing.unsettled.filter { previous[$0] == nil }
-        let newcomers = joined.map(\.pid) + unidentified
-        guard !newcomers.isEmpty else { return }
-        guard groupIsOurs else {
-            guard !unsettled.isEmpty else {
-                let pids = newcomers.sorted().map(String.init).joined(separator: ", ")
-                throw RuntimeError.identityMismatch("group \(pgid) holds processes of unknown origin: \(pids)")
-            }
-            return
+        let group = try inspector.groupListing(pgid)
+        let descendants = try previous.keys.map { ($0, try inspector.descendantListing(of: $0)) }
+        try confirmKnown(inspector)
+        let confirmed = signallable
+        strangers = []
+        if confirmed.contains(where: { $0.pgid == pgid }) {
+            adopt(group, notIn: previous)
+        } else {
+            strangers = Self.newcomers(in: group, notIn: previous)
         }
-        joined.forEach { known[$0.pid] = $0 }
-        unsettled.formUnion(unidentified)
+        for (parent, listing) in descendants where confirmed.contains(where: { $0.pid == parent }) {
+            adopt(listing, notIn: previous)
+        }
+        strangers.subtract(known.keys)
+        strangers.subtract(unsettled)
     }
 
-    private mutating func confirmKnown(_ inspector: any ProcessInspector) throws -> Bool {
+    private mutating func adopt(_ listing: ProcessListing, notIn previous: [Int32: ProcessIdentity]) {
+        for identity in listing.identities where previous[identity.pid]?.isSameProcess(as: identity) != true {
+            known[identity.pid] = identity
+        }
+        unsettled.formUnion(listing.unsettled.filter { previous[$0] == nil })
+    }
+
+    private static func newcomers(
+        in listing: ProcessListing, notIn previous: [Int32: ProcessIdentity]
+    ) -> Set<Int32> {
+        let joined = listing.identities.filter { previous[$0.pid]?.isSameProcess(as: $0) != true }
+        return Set(joined.map(\.pid) + listing.unsettled.filter { previous[$0] == nil })
+    }
+
+    private mutating func confirmKnown(_ inspector: any ProcessInspector) throws {
         unsettled = []
-        var groupIsOurs = false
         for member in known.values {
             do {
                 let current = try inspector.identity(of: member.pid)
                 known[member.pid] = current.isSameProcess(as: member) ? current : nil
-                groupIsOurs = groupIsOurs || (known[member.pid] != nil && current.pgid == pgid)
             } catch let error where error.contains(.processGone) {
                 known[member.pid] = nil
             } catch let error where error.contains(.identityMismatch("")) {
                 unsettled.insert(member.pid)
             }
         }
-        return groupIsOurs
     }
 }

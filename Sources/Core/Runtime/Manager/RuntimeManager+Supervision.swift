@@ -51,9 +51,7 @@ extension RuntimeManager {
         forgetAttemptsAfterStableRun(session)
         var cleanupError: (any Error)?
         do {
-            if !session.shutdownRequested {
-                try await handle.terminateRemainingMembers(grace: Self.stopGrace)
-            }
+            try await handle.terminateRemainingMembers(grace: Self.orphanGrace)
             try await handle.verifyEmpty(within: Self.stopGrace + .seconds(1))
         } catch {
             cleanupError = error

@@ -7,7 +7,9 @@ public actor RuntimeManager {
     public static let restartPause: Duration = .milliseconds(300)
     public static let stopAllTimeout: Duration = .seconds(3)
     public static let stopPoll: Duration = .milliseconds(50)
-    static let stopLimit = RuntimeSupervisor.shutdownLimit(grace: stopGrace) + .seconds(1)
+    static let orphanGrace: Duration = .seconds(1)
+    static let stopLimit =
+        RuntimeSupervisor.shutdownLimit(grace: stopGrace) + orphanGrace + OwnedMemberCleanup.killWait + .seconds(1)
     static let overlongLineWarning = "output line longer than 1 MiB discarded"
     static let servicesTimeout: Duration = .seconds(60)
 

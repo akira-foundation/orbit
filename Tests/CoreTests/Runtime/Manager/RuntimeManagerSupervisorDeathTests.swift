@@ -11,7 +11,7 @@ struct RuntimeManagerSupervisorDeathTests {
         handle.exit()
 
         #expect(await harness.clock.waitForPending(.seconds(1)))
-        #expect(handle.terminations == [RuntimeManager.stopGrace])
+        #expect(handle.terminations == [RuntimeManager.orphanGrace])
     }
 
     @Test func selfHealDoesNotRestartWhileTheOldGroupIsAlive() async throws {
@@ -32,13 +32,13 @@ struct RuntimeManagerSupervisorDeathTests {
         #expect(await harness.persists(.error))
     }
 
-    @Test func aRequestedStopLeavesTheGroupToTheSupervisor() async throws {
+    @Test func aRequestedStopAlsoCleansWhatTheSupervisorLeft() async throws {
         let harness = try await ManagerHarness()
         try await harness.manager.start(ManagerHarness.projectID)
         let handle = try await harness.startRunning(0)
 
         try await harness.manager.stop(ManagerHarness.projectID)
 
-        #expect(handle.terminations.isEmpty)
+        #expect(handle.terminations == [RuntimeManager.orphanGrace])
     }
 }

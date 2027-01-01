@@ -71,7 +71,7 @@ final class LaunchedSupervisor: SupervisorHandle {
     }
 
     private func recordRemainingMembers() {
-        let members = (try? inspector.groupListing(identity.pgid).identities) ?? []
-        remaining.withLock { $0 = members.filter { $0.pid != identity.pid } }
+        let members = OrphanedMembers.recorded(in: identity.pgid, except: identity.pid, inspector: inspector)
+        remaining.withLock { $0 = members }
     }
 }
