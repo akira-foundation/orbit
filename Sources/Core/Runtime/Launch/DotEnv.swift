@@ -56,19 +56,27 @@ enum DotEnv {
         var openQuote: Character?
         for (index, lineBytes) in bytes.split(separator: newline, omittingEmptySubsequences: false).enumerated() {
             let lineContent = lineBytes.last == carriageReturn ? lineBytes.dropLast() : lineBytes
-            let line = String(decoding: lineContent, as: UTF8.self)
+            let line = String(decoding: lineContent, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             if let quote = openQuote {
                 if firstUnescaped(quote, in: line[...]) != nil {
                     openQuote = nil
                 }
                 continue
             }
+            if line.isEmpty || line.hasPrefix("#") {
+                continue
+            }
+            let lineLabel = "line \(index + 1)"
+            let isTooLong = lineBytes.count >= maximumLineLength
             guard let assignment = assignment(from: line) else {
+                if isTooLong {
+                    entries.append((key: lineLabel, value: "", reason: "line too long"))
+                }
                 continue
             }
             openQuote = unclosedQuote(in: assignment.value)
-            let label = isValidKey(assignment.key) ? assignment.key : "line \(index + 1)"
-            if lineBytes.count >= maximumLineLength {
+            let label = isValidKey(assignment.key) ? assignment.key : lineLabel
+            if isTooLong {
                 entries.append((key: label, value: assignment.value, reason: "line too long"))
                 continue
             }
@@ -81,11 +89,8 @@ enum DotEnv {
         return entries
     }
 
-    private static func assignment(from rawLine: String) -> (key: String, value: String)? {
-        var line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-        if line.isEmpty || line.hasPrefix("#") {
-            return nil
-        }
+    private static func assignment(from trimmedLine: String) -> (key: String, value: String)? {
+        var line = trimmedLine
         if line.hasPrefix("export ") || line.hasPrefix("export\t") {
             line = String(line.dropFirst("export ".count))
         }

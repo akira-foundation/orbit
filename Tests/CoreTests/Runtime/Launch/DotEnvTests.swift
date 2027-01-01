@@ -210,6 +210,15 @@ struct DotEnvTests {
             ])
     }
 
+    @Test func oversizedLineWithoutAnAssignmentIsReported() throws {
+        let directory = try TemporaryDirectory()
+        let filler = String(repeating: "x", count: 65_536)
+        try directory.write("A=1\nshort\n\(filler)\n# \(filler)\nB=2\n", to: ".env")
+        let load = DotEnv.inspect(directory: directory.path)
+        #expect(load.values == ["A": "1", "B": "2"])
+        #expect(load.skipped == [DotEnvSkip(file: ".env", key: "line 3", reason: "line too long")])
+    }
+
     @Test func parseReadsCRLFLines() {
         let pairs = DotEnv.parse("A=1\r\nB=2\r\n")
         #expect(pairs.map(\.key) == ["A", "B"])
