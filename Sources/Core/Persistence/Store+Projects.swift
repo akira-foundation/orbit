@@ -1,17 +1,34 @@
 import Foundation
 
 extension Store {
+    private static let replacedTables = ["project_scripts", "project_processes", "project_group_members"]
+
     @discardableResult
-    public func upsert(_ project: Project, replacing replacedID: String? = nil) throws -> Project {
-        try reportingDuplicates {
+    public func upsert(_ project: Project, replacing replacedID: String? = nil) async throws -> Project {
+        guard let replacedID, replacedID != project.id else {
+            try reportingDuplicates { try db.transaction { try write(project) } }
+            return project
+        }
+        try reportingDuplicates { try replace(replacedID, with: project) }
+        try? await finishReplacement(of: replacedID)
+        return project
+    }
+
+    private func replace(_ replacedID: String, with project: Project) throws {
+        try db.withoutForeignKeys {
             try db.transaction {
-                if let replacedID, replacedID != project.id {
-                    try db.run("DELETE FROM projects WHERE id = ?;", [.text(replacedID)])
+                for table in Self.replacedTables {
+                    try db.run("DELETE FROM \(table) WHERE project_id = ?;", [.text(replacedID)])
                 }
+                try db.run("DELETE FROM projects WHERE id = ?;", [.text(replacedID)])
                 try write(project)
             }
         }
-        return project
+    }
+
+    private func finishReplacement(of replacedID: String) async throws {
+        try await deleteEvents(ofProject: replacedID)
+        try await returnFreePages()
     }
 
     @discardableResult
@@ -55,10 +72,13 @@ extension Store {
         try db.read { try loadProjects(where: nil, []) }
     }
 
-    public func deleteProject(id: String) throws {
-        guard try db.run("DELETE FROM projects WHERE id = ?;", [.text(id)]) > 0 else {
+    public func deleteProject(id: String) async throws {
+        guard try loadProjects(where: "id = ?", [.text(id)]).first != nil else {
             throw StoreError.projectNotFound(id)
         }
+        try await deleteEvents(ofProject: id)
+        try db.run("DELETE FROM projects WHERE id = ?;", [.text(id)])
+        try await returnFreePages()
     }
 
     private func write(_ project: Project) throws {

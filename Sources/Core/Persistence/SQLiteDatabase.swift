@@ -17,6 +17,7 @@ final class SQLiteDatabase: @unchecked Sendable {
         self.handle = handle
         try execute("PRAGMA foreign_keys = ON;")
         try execute("PRAGMA busy_timeout = 5000;")
+        try execute("PRAGMA auto_vacuum = INCREMENTAL;")
         if path != ":memory:" {
             try enableWriteAheadLogging()
         }
@@ -125,6 +126,18 @@ final class SQLiteDatabase: @unchecked Sendable {
 
     func read<T>(_ body: () throws -> T) throws -> T {
         try within("BEGIN DEFERRED;", body)
+    }
+
+    func withoutForeignKeys<T>(_ body: () throws -> T) throws -> T {
+        try execute("PRAGMA foreign_keys = OFF;")
+        do {
+            let result = try body()
+            try execute("PRAGMA foreign_keys = ON;")
+            return result
+        } catch {
+            try execute("PRAGMA foreign_keys = ON;")
+            throw error
+        }
     }
 
     private func within<T>(_ begin: String, _ body: () throws -> T) throws -> T {
