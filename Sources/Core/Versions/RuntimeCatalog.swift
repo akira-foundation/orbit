@@ -10,8 +10,8 @@ public struct RuntimeCatalog: Sendable, Equatable {
     }
 
     public static let bundled = RuntimeCatalog(
-        node: ["24.18.0", "22.23.1", "20.20.2"],
-        php: ["8.5.8", "8.4.23", "8.3.32"],
-        python: ["3.13.14", "3.12.13", "3.11.15"]
+        node: ToolchainCatalog.node.map(\.version),
+        php: ToolchainCatalog.php.map(\.version),
+        python: ToolchainCatalog.python.map(\.version)
     )
 }
