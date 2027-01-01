@@ -28,7 +28,7 @@ struct RuntimeManagerUnfinishedStopTests {
 
         try? await harness.manager.stop(ManagerHarness.projectID)
 
-        let slowest = RuntimeManager.stopGrace + OwnedMemberCleanup.killWait * 2
+        let slowest = RuntimeManager.stopGrace + RuntimeManager.orphanGrace + OwnedMemberCleanup.killWait * 3
         #expect(harness.clock.instantSlept > slowest)
         handle.exit()
     }

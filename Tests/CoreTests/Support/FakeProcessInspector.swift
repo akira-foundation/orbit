@@ -24,6 +24,7 @@ final class FakeProcessInspector: ProcessInspector {
         var execsInsideSignal: String?
         var recyclesAfterTerm = false
         var unstableIdentityReads = 0
+        var recyclesDuringDescendantListing = false
     }
 
     private struct State {
@@ -153,6 +154,9 @@ final class FakeProcessInspector: ProcessInspector {
                 }
             }
             let listed = Self.listing(in: &state) { $0.pid != pid && known.contains($0.pid) }
+            if state.processes[pid]?.recyclesDuringDescendantListing == true, let identity = state.identities[pid] {
+                state.identities[pid] = Self.replacing(identity, startID: "recycled")
+            }
             return ProcessListing(
                 identities: listed.identities.map { Self.descendantSnapshot(of: $0, in: &state) },
                 unsettled: listed.unsettled

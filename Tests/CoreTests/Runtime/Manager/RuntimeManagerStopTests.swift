@@ -55,6 +55,7 @@ struct RuntimeManagerStopTests {
         let stopAll = Task { await harness.manager.stopAll() }
         #expect(await harness.clock.waitForPending(RuntimeManager.stopAllTimeout))
         #expect(await harness.reaches(.stopped, "p1"))
+        #expect(await Poll.until { harness.services.stopped == ["p1"] })
         harness.clock.advance(by: 3)
         await stopAll.value
 

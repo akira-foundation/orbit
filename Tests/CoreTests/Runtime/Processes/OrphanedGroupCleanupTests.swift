@@ -95,6 +95,13 @@ struct OrphanedGroupCleanupTests {
         #expect(!fake.isAlive(4101) && !fake.isAlive(4102))
     }
 
+    @Test func descendantsOfAPIDThatWasRecycledAreNotRecorded() {
+        let fake = orphans([
+            .init(pid: 4101, recyclesDuringDescendantListing: true), .init(pid: 4102, pgid: 4102, ppid: 4101),
+        ])
+        #expect(OrphanedMembers.recorded(in: Self.pgid, except: Self.pgid, inspector: fake).map(\.pid) == [4101])
+    }
+
     @Test func aMemberCaughtMidExecWhenRecordedIsStillRecorded() {
         let fake = orphans([.init(pid: 4101, unsettledForListings: 2)])
         #expect(OrphanedMembers.recorded(in: Self.pgid, except: Self.pgid, inspector: fake).map(\.pid) == [4101])

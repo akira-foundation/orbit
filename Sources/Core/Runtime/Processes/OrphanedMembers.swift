@@ -18,13 +18,22 @@ struct OrphanedMembers: Sendable {
         for _ in 0..<recordingAttempts {
             guard let group = try? inspector.groupListing(pgid) else { continue }
             let owned = group.identities.filter { $0.pid != supervisorPID }
-            let descendants = owned.compactMap { try? inspector.descendantListing(of: $0.pid) }
+            let descendants = owned.compactMap { confirmedDescendants(of: $0, inspector: inspector) }
             for identity in owned + descendants.flatMap(\.identities) {
                 members[identity.pid] = identity
             }
             guard !(group.unsettled + descendants.flatMap(\.unsettled)).isEmpty else { break }
         }
         return members.values.sorted { $0.pid < $1.pid }
+    }
+
+    private static func confirmedDescendants(
+        of member: ProcessIdentity, inspector: any ProcessInspector
+    ) -> ProcessListing? {
+        guard let listing = try? inspector.descendantListing(of: member.pid),
+            let current = try? inspector.identity(of: member.pid), current.isSameProcess(as: member)
+        else { return nil }
+        return listing
     }
 
     var isEmpty: Bool { known.isEmpty && unsettled.isEmpty && strangers.isEmpty }
