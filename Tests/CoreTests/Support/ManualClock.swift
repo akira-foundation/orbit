@@ -17,6 +17,7 @@ final class ManualClock: RuntimeClock {
         var sleepers: [Int: Sleeper] = [:]
         var requested: [Duration] = []
         var nextID = 0
+        var instantSlept: Duration = .zero
     }
 
     private let state: Mutex<State>
@@ -31,9 +32,12 @@ final class ManualClock: RuntimeClock {
 
     var requested: [Duration] { state.withLock { $0.requested } }
 
+    var instantSlept: Duration { state.withLock { $0.instantSlept } }
+
     func sleep(for duration: Duration) async throws {
         if instantSleeps.contains(duration) {
             try Task.checkCancellation()
+            state.withLock { $0.instantSlept += duration }
             await Task.yield()
             return
         }

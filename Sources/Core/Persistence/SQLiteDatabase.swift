@@ -128,6 +128,18 @@ final class SQLiteDatabase: @unchecked Sendable {
         try within("BEGIN DEFERRED;", body)
     }
 
+    func withoutForeignKeys<T>(_ body: () throws -> T) throws -> T {
+        try execute("PRAGMA foreign_keys = OFF;")
+        do {
+            let result = try body()
+            try execute("PRAGMA foreign_keys = ON;")
+            return result
+        } catch {
+            try execute("PRAGMA foreign_keys = ON;")
+            throw error
+        }
+    }
+
     private func within<T>(_ begin: String, _ body: () throws -> T) throws -> T {
         try execute(begin)
         do {

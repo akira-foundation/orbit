@@ -7,6 +7,9 @@ public actor RuntimeManager {
     static let restartPause: Duration = .milliseconds(300)
     static let stopAllTimeout: Duration = .seconds(3)
     static let stopPoll: Duration = .milliseconds(50)
+    static let orphanGrace: Duration = .seconds(1)
+    static let stopLimit =
+        RuntimeSupervisor.shutdownLimit(grace: stopGrace) + orphanGrace + OwnedMemberCleanup.killWait + .seconds(1)
     static let overlongLineWarning = "output line longer than 1 MiB discarded"
     static let servicesTimeout: Duration = .seconds(60)
 
@@ -25,6 +28,7 @@ public actor RuntimeManager {
     var supervising: [String: RuntimeSession] = [:]
     var launching: Set<String> = []
     var abandonedLaunches: Set<String> = []
+    var unfinishedStops: Set<String> = []
     var closing = false
     var watchdogs: [String: Task<Void, Never>] = [:]
     var restarts: [String: Task<Void, Never>] = [:]

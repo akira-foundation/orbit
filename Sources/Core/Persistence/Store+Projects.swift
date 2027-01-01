@@ -1,24 +1,34 @@
 import Foundation
 
 extension Store {
+    private static let replacedTables = ["project_scripts", "project_processes", "project_group_members"]
+
     @discardableResult
     public func upsert(_ project: Project, replacing replacedID: String? = nil) async throws -> Project {
-        let replaced = replacedID == project.id ? nil : replacedID
-        if let replaced {
-            try await deleteEvents(ofProject: replaced)
+        guard let replacedID, replacedID != project.id else {
+            try reportingDuplicates { try db.transaction { try write(project) } }
+            return project
         }
-        try reportingDuplicates {
+        try reportingDuplicates { try replace(replacedID, with: project) }
+        try? await finishReplacement(of: replacedID)
+        return project
+    }
+
+    private func replace(_ replacedID: String, with project: Project) throws {
+        try db.withoutForeignKeys {
             try db.transaction {
-                if let replaced {
-                    try db.run("DELETE FROM projects WHERE id = ?;", [.text(replaced)])
+                for table in Self.replacedTables {
+                    try db.run("DELETE FROM \(table) WHERE project_id = ?;", [.text(replacedID)])
                 }
+                try db.run("DELETE FROM projects WHERE id = ?;", [.text(replacedID)])
                 try write(project)
             }
         }
-        if replaced != nil {
-            try await returnFreePages()
-        }
-        return project
+    }
+
+    private func finishReplacement(of replacedID: String) async throws {
+        try await deleteEvents(ofProject: replacedID)
+        try await returnFreePages()
     }
 
     @discardableResult

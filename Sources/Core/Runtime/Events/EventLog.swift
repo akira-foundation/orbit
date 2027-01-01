@@ -7,7 +7,8 @@ public actor EventLog {
     static let batchSize = 200
     static let batchBytes = 4 * 1024 * 1024
     static let flushInterval: Duration = .milliseconds(250)
-    static let droppedLinesWarning = "event log buffer above 32 MiB: newer lines dropped"
+    static let droppedBytesWarning = "event log buffer above 32 MiB: newer lines dropped"
+    static let droppedCountWarning = "event log buffer above \(bufferSize) lines: newer lines dropped"
 
     private let store: Store?
     private let clock: any RuntimeClock
@@ -50,14 +51,26 @@ public actor EventLog {
         let size = record.text.utf8.count
         guard queuedBytes.add(size, ordering: .relaxed).newValue <= Self.bufferBytes else {
             queuedBytes.subtract(size, ordering: .relaxed)
-            firstDropped.withLock { $0 = $0 ?? record }
+            noteDrop(of: record, warning: Self.droppedBytesWarning)
             return
         }
-        guard case .enqueued = continuation.yield(record) else {
+        switch continuation.yield(record) {
+        case .enqueued:
+            enqueued.add(1, ordering: .releasing)
+        case .dropped:
             queuedBytes.subtract(size, ordering: .relaxed)
-            return
+            noteDrop(of: record, warning: Self.droppedCountWarning)
+        default:
+            queuedBytes.subtract(size, ordering: .relaxed)
         }
-        enqueued.add(1, ordering: .releasing)
+    }
+
+    private nonisolated func noteDrop(of record: EventRecord, warning: String) {
+        firstDropped.withLock { first in
+            guard first == nil else { return }
+            first = record
+            first?.text = warning
+        }
     }
 
     func history(projectID: String, since: Int64, limit: Int) async throws -> [LogLine] {
@@ -148,7 +161,6 @@ public actor EventLog {
         warning.level = .warn
         warning.source = .system
         warning.stream = .system
-        warning.text = Self.droppedLinesWarning
         pending.append(warning)
     }
 

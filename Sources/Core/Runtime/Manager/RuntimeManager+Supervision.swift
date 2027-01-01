@@ -49,22 +49,26 @@ extension RuntimeManager {
             waitError = error
         }
         forgetAttemptsAfterStableRun(session)
-        var verifyError: (any Error)?
+        var cleanupError: (any Error)?
         do {
+            try await handle.terminateRemainingMembers(grace: Self.orphanGrace)
             try await handle.verifyEmpty(within: Self.stopGrace + .seconds(1))
         } catch {
-            verifyError = error
+            cleanupError = error
         }
         watchdogs.removeValue(forKey: session.sessionID)?.cancel()
         let requested = session.shutdownRequested
-        var failure = RuntimeErrors.join([waitError, verifyError])
+        var failure = RuntimeErrors.join([waitError, cleanupError])
         if !requested {
             failure = RuntimeErrors.join([RuntimeError.unexpectedSupervisorExit, failure])
         }
         if let failure {
             session.setShutdownError(failure)
         }
-        await finalize(session, failure, requested: requested)
+        await finalize(session, failure, requested: requested, cleanupError: cleanupError)
+        if unfinishedStops.remove(session.sessionID) != nil {
+            await stopServices(of: session)
+        }
         supervising.removeValue(forKey: session.sessionID)
     }
 
@@ -76,7 +80,9 @@ extension RuntimeManager {
         }
     }
 
-    private func finalize(_ session: RuntimeSession, _ failure: (any Error)?, requested: Bool) async {
+    private func finalize(
+        _ session: RuntimeSession, _ failure: (any Error)?, requested: Bool, cleanupError: (any Error)?
+    ) async {
         guard isCurrent(session) else { return }
         guard session.status == .error else {
             session.markStopped()
@@ -88,12 +94,23 @@ extension RuntimeManager {
         if !requested, let failure {
             log(LogLine(timestamp: clock.now, stream: .system, text: "process exited: \(failure)"), session)
             if session.wasRunning {
-                scheduleRestart(session)
+                selfHeal(session, cleanupError: cleanupError)
             } else {
                 publish(.crash, session)
             }
         }
         await persist(.error, session)
+    }
+
+    private func selfHeal(_ session: RuntimeSession, cleanupError: (any Error)?) {
+        guard let cleanupError else {
+            scheduleRestart(session)
+            return
+        }
+        record(
+            projectID: session.projectID, level: .error, source: .system,
+            text: "self-heal not restarting, the previous process group was not cleaned up: \(cleanupError)")
+        publish(.crash, session)
     }
 
     private func scheduleRestart(_ session: RuntimeSession) {

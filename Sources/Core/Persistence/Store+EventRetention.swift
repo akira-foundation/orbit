@@ -13,9 +13,26 @@ extension Store {
                 "project_id IS ? AND ts < ?", [project, .int(cutoff)])
             deleted += try await deleteBeyondBudget(project, maximumProjectBytes)
         }
+        for orphan in try eventOwnersWithoutProject() {
+            deleted += try await deleteBatches("project_id IS ?", [orphan])
+        }
         if deleted > 0 {
             try await returnFreePages()
         }
+    }
+
+    private func eventOwnersWithoutProject() throws -> [SQLValue] {
+        try db.query(
+            """
+            WITH RECURSIVE owners(id) AS (
+                SELECT MIN(project_id) FROM events
+                UNION ALL
+                SELECT (SELECT MIN(project_id) FROM events WHERE project_id > owners.id)
+                FROM owners WHERE owners.id IS NOT NULL
+            )
+            SELECT id FROM owners WHERE id IS NOT NULL AND id NOT IN (SELECT id FROM projects);
+            """
+        ).compactMap { $0.string("id") }.map(SQLValue.text)
     }
 
     func deleteEvents(ofProject projectID: String) async throws {

@@ -8,6 +8,10 @@ public enum RuntimeSupervisor {
 
     private typealias Triggers = AsyncStream<SupervisorTrigger>.Continuation
 
+    static func shutdownLimit(grace: Duration) -> Duration {
+        grace + OwnedMemberCleanup.killWait * 2
+    }
+
     public static func runIfRequested(arguments: [String]) -> Int32? {
         guard arguments.first == SupervisorArguments.mode else { return nil }
         let outcome = SupervisorOutcome()
@@ -80,7 +84,7 @@ public enum RuntimeSupervisor {
         return identity
     }
 
-    private static func shutdown(
+    static func shutdown(
         _ trigger: SupervisorTrigger, child: SpawnedProcess, identity: ProcessIdentity,
         inspector: some ProcessInspector, grace: Duration
     ) async throws {

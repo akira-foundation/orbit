@@ -45,6 +45,17 @@ struct KnownRuntimeMembersTests {
         #expect(members.members[4101]?.startID == original.startID)
     }
 
+    @Test func refreshFollowsAMemberIntoItsNewGroup() throws {
+        let inspector = FakeProcessInspector.supervised(members: [
+            .init(pid: 4101, ignoresTerm: true, changeGroupAfterTerm: 9100)
+        ])
+        var members = try KnownRuntimeMembers(supervisor: inspector.identity(4100), inspector: inspector)
+        try inspector.signal(inspector.identity(4101), .terminate)
+        try members.refresh(supervisor: inspector.identity(4100), inspector: inspector)
+        #expect(members.members[4101]?.pgid == 9100)
+        #expect(!members.containsOnly(4100))
+    }
+
     @Test func refreshRejectsAPIDThatNowBelongsToAnotherProcess() throws {
         let inspector = FakeProcessInspector.supervised(members: [.init(pid: 4101)])
         var members = try KnownRuntimeMembers(supervisor: inspector.identity(4100), inspector: inspector)

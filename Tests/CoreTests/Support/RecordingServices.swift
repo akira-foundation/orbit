@@ -6,6 +6,7 @@ final class RecordingServices: ServiceCoordinating {
     private struct State {
         var calls: [String] = []
         var holding: Bool
+        var startFailure: RuntimeError?
         var held: [CheckedContinuation<Void, Never>] = []
     }
 
@@ -26,6 +27,11 @@ final class RecordingServices: ServiceCoordinating {
     }
 
     var heldStarts: Int { state.withLock { $0.held.count } }
+
+    var startFailure: RuntimeError? {
+        get { state.withLock { $0.startFailure } }
+        set { state.withLock { $0.startFailure = newValue } }
+    }
 
     func releaseStarts() {
         let held = state.withLock { state in
@@ -49,6 +55,9 @@ final class RecordingServices: ServiceCoordinating {
             }
         } else {
             await passGate(id)
+        }
+        if let startFailure {
+            throw startFailure
         }
         state.withLock { $0.calls.append("started \(id)") }
         return environment

@@ -87,16 +87,17 @@ struct OwnedMemberCleanupTests {
         #expect(!fake.isAlive(4101))
     }
 
-    @Test func cleanupRetainsDescendantThatChangesGroupAfterTERM() async {
+    @Test func cleanupKillsAKnownMemberThatChangesGroupAfterTerm() async throws {
         let fake = FakeProcessInspector.supervised(members: [
             .init(pid: 4101, ignoresTerm: true, changeGroupAfterTerm: 9100)
         ])
-        let error = await #expect(throws: (any Error).self) {
-            try await OwnedMemberCleanup.run(supervisor: fake.identity(4100), inspector: fake, grace: .milliseconds(1))
-        }
-        #expect(error?.contains(.identityMismatch("")) == true)
-        #expect(fake.isAlive(4101))
-        #expect(fake.signals.map(\.1) == [.terminate])
+        fake.add(.init(pid: 9100, pgid: 9100, ppid: 0))
+        fake.add(.init(pid: 9101, pgid: 9100, ppid: 9100))
+        try await OwnedMemberCleanup.run(supervisor: fake.identity(4100), inspector: fake, grace: .milliseconds(10))
+        #expect(fake.signals.map(\.0) == [4101, 4101])
+        #expect(fake.signals.map(\.1) == [.terminate, .kill])
+        #expect(!fake.isAlive(4101))
+        #expect(fake.isAlive(9100) && fake.isAlive(9101))
     }
 
     @Test func cleanupDropsGroupNotEmptyFromTheTermPhase() async {
@@ -127,7 +128,7 @@ struct OwnedMemberCleanupTests {
 
     @Test func cleanupVerifiesIdentityBeforeEverySignal() async {
         let fake = FakeProcessInspector.supervised(members: [
-            .init(pid: 4101, ignoresTerm: true, changeGroupAfterTerm: 9100)
+            .init(pid: 4101, ignoresTerm: true, recyclesAfterTerm: true)
         ])
         fake.signalVerifiesIdentity = false
         let error = await #expect(throws: (any Error).self) {

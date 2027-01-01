@@ -79,7 +79,7 @@ struct EventLogTests {
         await log.close()
     }
 
-    @Test func overflowDropsWhatTheBufferCannotHold() async throws {
+    @Test func overflowDropsWhatTheBufferCannotHoldAndLeavesASingleWarning() async throws {
         let directory = try TemporaryDirectory()
         let path = directory.path + "/orbit.sqlite"
         let (store, projectID) = try await store(at: path)
@@ -101,7 +101,14 @@ struct EventLogTests {
         await log.close()
 
         let rows = try store.db.query("SELECT COUNT(*) AS n FROM events;")
-        #expect(rows.first?.int("n") == Int64(EventLog.batchSize + EventLog.bufferSize))
+        #expect(rows.first?.int("n") == Int64(EventLog.batchSize + EventLog.bufferSize + 1))
+        let warnings = try store.db.query(
+            "SELECT project_id, level, source FROM events WHERE text = ?;",
+            [.text("event log buffer above 4096 lines: newer lines dropped")])
+        #expect(warnings.count == 1)
+        #expect(warnings.first?.string("project_id") == projectID)
+        #expect(warnings.first?.string("level") == EventLevel.warn.rawValue)
+        #expect(warnings.first?.string("source") == EventSource.system.rawValue)
     }
 
     @Test func failedWriteIsKeptAsTheLastWriteError() async throws {
@@ -141,6 +148,7 @@ struct EventLogTests {
         log.push(record(projectID, "late"))
         await log.flush()
         #expect(try await store.events(projectID: projectID, since: 0, limit: 0).count == 3)
+        #expect(try store.db.query("SELECT id FROM events WHERE level = ?;", [.text(EventLevel.warn.rawValue)]).isEmpty)
     }
 
     @Test func eventLogWithoutStoreIsANoop() async throws {

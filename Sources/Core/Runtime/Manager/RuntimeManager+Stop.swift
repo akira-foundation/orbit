@@ -6,7 +6,8 @@ extension RuntimeManager {
             return
         }
         session.requestStop()
-        var polls = Int((Self.stopGrace + .seconds(1)) / Self.stopPoll)
+        unfinishedStops.remove(session.sessionID)
+        var polls = Int(Self.stopLimit / Self.stopPoll)
         while polls > 0 && !isSettled(session) {
             polls -= 1
             do {
@@ -19,9 +20,13 @@ extension RuntimeManager {
             abandonedLaunches.insert(session.sessionID)
             return
         }
+        guard isSettled(session) else {
+            unfinishedStops.insert(session.sessionID)
+            throw Task.isCancelled ? RuntimeError.cancelled : RuntimeError.groupNotEmpty
+        }
         if let error = session.shutdownError {
             await persist(.error, session)
-            await services.projectStopped(id: projectID)
+            await stopServices(of: session)
             throw error
         }
         await settleStop(session)
@@ -31,11 +36,16 @@ extension RuntimeManager {
         if session.status == .stopped {
             await persist(.stopped, session)
         }
+        await stopServices(of: session)
+    }
+
+    func stopServices(of session: RuntimeSession) async {
+        guard isCurrent(session) else { return }
         await services.projectStopped(id: session.projectID)
     }
 
     private func isSettled(_ session: RuntimeSession) -> Bool {
-        !launching.contains(session.sessionID) && (session.status == .stopped || session.status == .error)
+        !launching.contains(session.sessionID) && supervising[session.sessionID] == nil && !session.status.isLive
     }
 
     public func restart(_ projectID: String) async throws {
@@ -71,6 +81,9 @@ extension RuntimeManager {
         restarts.values.forEach { $0.cancel() }
         restarts.removeAll()
         await stopAll()
+        for session in supervising.values where unfinishedStops.remove(session.sessionID) != nil {
+            await stopServices(of: session)
+        }
         watchdogs.values.forEach { $0.cancel() }
         watchdogs.removeAll()
         await events.close()

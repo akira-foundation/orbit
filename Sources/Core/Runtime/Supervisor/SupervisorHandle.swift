@@ -7,4 +7,5 @@ public protocol SupervisorHandle: Sendable {
     func stop() throws
     func wait() async throws
     func verifyEmpty(within limit: Duration) async throws
+    func terminateRemainingMembers(grace: Duration) async throws
 }
