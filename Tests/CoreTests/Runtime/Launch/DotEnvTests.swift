@@ -223,6 +223,16 @@ struct DotEnvTests {
         #expect(load.skipped == [DotEnvSkip(file: ".env", key: "line 3", reason: "line too long")])
     }
 
+    @Test func invalidEncodingInAMultiLineValueStillSkipsItsContinuation() throws {
+        let directory = try TemporaryDirectory()
+        let invalid = Data([0xE9])
+        let bytes = Data("K=\"".utf8) + invalid + Data("\nIN=1\nX=".utf8) + invalid + Data("\nend\"\nNEXT=1\n".utf8)
+        try bytes.write(to: URL(filePath: directory.path + "/.env"))
+        let load = DotEnv.inspect(directory: directory.path)
+        #expect(load.values == ["NEXT": "1"])
+        #expect(load.skipped == [DotEnvSkip(file: ".env", key: "K", reason: "invalid encoding")])
+    }
+
     @Test func parseReadsCRLFLines() {
         let pairs = DotEnv.parse("A=1\r\nB=2\r\n")
         #expect(pairs.map(\.key) == ["A", "B"])
