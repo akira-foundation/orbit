@@ -66,6 +66,9 @@ extension RuntimeManager {
         }
         await finalize(session, failure, requested: requested)
         supervising.removeValue(forKey: session.sessionID)
+        if unfinishedStops.remove(session.sessionID) != nil, isCurrent(session) {
+            await services.projectStopped(id: session.projectID)
+        }
     }
 
     private func forgetAttemptsAfterStableRun(_ session: RuntimeSession) {

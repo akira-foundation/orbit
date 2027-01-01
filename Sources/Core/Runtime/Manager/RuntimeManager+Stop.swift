@@ -6,7 +6,7 @@ extension RuntimeManager {
             return
         }
         session.requestStop()
-        var polls = Int((Self.stopGrace + .seconds(1)) / Self.stopPoll)
+        var polls = Int(Self.stopLimit / Self.stopPoll)
         while polls > 0 && !isSettled(session) {
             polls -= 1
             do {
@@ -18,6 +18,10 @@ extension RuntimeManager {
         guard !launching.contains(session.sessionID) else {
             abandonedLaunches.insert(session.sessionID)
             return
+        }
+        guard isSettled(session) else {
+            unfinishedStops.insert(session.sessionID)
+            throw Task.isCancelled ? RuntimeError.cancelled : RuntimeError.groupNotEmpty
         }
         if let error = session.shutdownError {
             await persist(.error, session)
@@ -35,7 +39,7 @@ extension RuntimeManager {
     }
 
     private func isSettled(_ session: RuntimeSession) -> Bool {
-        !launching.contains(session.sessionID) && (session.status == .stopped || session.status == .error)
+        !launching.contains(session.sessionID) && supervising[session.sessionID] == nil && !session.status.isLive
     }
 
     public func restart(_ projectID: String) async throws {
