@@ -18,9 +18,21 @@ struct LsofRunnerTests {
         #expect(try runner("exit 1").run(host: "127.0.0.1", port: 80) == "")
     }
 
-    @Test func anyStandardErrorIsAnError() throws {
+    @Test func warningBesideOwnersKeepsTheOwners() throws {
         let runner = try runner("echo 'lsof: WARNING: something' >&2; printf 'p4100\\n'")
-        #expect(throws: RuntimeError.message("inspect listener 127.0.0.1:80: lsof: WARNING: something")) {
+        #expect(try runner.run(host: "127.0.0.1", port: 80) == "p4100\n")
+    }
+
+    @Test func suppressibleWarningWithoutOwnersIsNoOwners() throws {
+        let runner = try runner(
+            "case \" $* \" in *' -w '*) ;; *) echo 'lsof: WARNING: something' >&2 ;; esac; exit 1")
+        #expect(try runner.run(host: "127.0.0.1", port: 80) == "")
+    }
+
+    @Test(arguments: ["exit 1", "exit 2", "printf 'p4100\\n'; exit 1"])
+    func failureReportsStandardError(ending: String) throws {
+        let runner = try runner("echo 'lsof: unknown host name' >&2; \(ending)")
+        #expect(throws: RuntimeError.message("inspect listener 127.0.0.1:80: lsof: unknown host name")) {
             try runner.run(host: "127.0.0.1", port: 80)
         }
     }
@@ -52,7 +64,7 @@ struct LsofRunnerTests {
         ).run(host: "127.0.0.2", port: 5173)
         let lines = output.split(separator: "\n").map(String.init)
         #expect(Set(lines.prefix(3)) == ["LC_ALL=C", "LANG=C", "PATH=/usr/bin:/bin:/usr/sbin:/sbin"])
-        #expect(Array(lines.dropFirst(3)) == ["-nP", "-a", "-iTCP@127.0.0.2:5173", "-sTCP:LISTEN", "-Fp"])
+        #expect(Array(lines.dropFirst(3)) == ["-w", "-nP", "-a", "-iTCP@127.0.0.2:5173", "-sTCP:LISTEN", "-Fp"])
     }
 
     @Test(.disabled(if: ThreadSanitizer.isLoaded, ThreadSanitizer.exitTestsUnsupported))
