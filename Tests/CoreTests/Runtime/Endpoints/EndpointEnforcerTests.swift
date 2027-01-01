@@ -67,12 +67,25 @@ struct EndpointEnforcerTests {
     @Test(arguments: [
         ("npm run dev -- --open", "npm run dev -- --open --host 127.0.0.1 --port 43127 --strictPort"),
         ("bun run dev -- --open", "bun run dev -- --open --host 127.0.0.1 --port 43127 --strictPort"),
-        ("pnpm dev -- --open", "pnpm dev -- --open --host 127.0.0.1 --port 43127 --strictPort"),
+        ("pnpm dev -- --open", "pnpm dev --host 127.0.0.1 --port 43127 --strictPort -- --open"),
+        ("yarn dev --", "yarn dev --host 127.0.0.1 --port 43127 --strictPort --"),
     ])
     func existingSeparatorIsNotRepeated(command: String, expected: String) throws {
         let enforced = try EndpointEnforcer.enforce(command, framework: "vite", localDomain: "", endpoint: endpoint)
         #expect(enforced == expected)
         #expect(CommandLineSplitter.split(enforced).filter { $0 == "--" }.count == 1)
+    }
+
+    @Test(arguments: [
+        ("bun run dev --open", "bun run dev --open --host 127.0.0.1 --port 43127 --strictPort"),
+        ("bun dev --base /$PORT", "bun dev --base /43127 --host 127.0.0.1 --port 43127 --strictPort"),
+        ("bun run dev --mode dev", "bun run dev --mode dev --host 127.0.0.1 --port 43127 --strictPort"),
+        ("bun run dev -- --mode dev", "bun run dev -- --mode dev --host 127.0.0.1 --port 43127 --strictPort"),
+        ("pnpm dev --open", "pnpm dev --open --host 127.0.0.1 --port 43127 --strictPort"),
+    ])
+    func argumentsAfterTheScriptKeepTheFlagsEffective(command: String, expected: String) throws {
+        let enforced = try EndpointEnforcer.enforce(command, framework: "vite", localDomain: "", endpoint: endpoint)
+        #expect(enforced == expected)
     }
 
     @Test(arguments: ["npm run build:dev", "npm run devserver", "bun run dev:remote"])

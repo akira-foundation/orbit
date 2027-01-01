@@ -12,10 +12,10 @@ enum EndpointEnforcer {
             throw RuntimeError.message("runtime: empty dev command")
         }
         let flags = flags(framework: framework, localDomain: localDomain, endpoint: endpoint)
-        guard !flags.isEmpty, let separator = runnerSeparator(parts) else {
+        guard !flags.isEmpty, parts.dropFirst().contains("dev") else {
             return substituted
         }
-        return substituted + separator + flags.joined(separator: " ")
+        return place(flags.joined(separator: " "), in: substituted, parts: parts)
     }
 
     private static func flags(framework: String?, localDomain: String, endpoint: Endpoint) -> [String] {
@@ -28,12 +28,18 @@ enum EndpointEnforcer {
         return localDomain.isEmpty ? [address] : [address, "--allowed-hosts \(localDomain)"]
     }
 
-    private static func runnerSeparator(_ parts: [String]) -> String? {
-        guard parts.count >= 2, parts.dropFirst().contains("dev") else { return nil }
+    private static func place(_ flags: String, in command: String, parts: [String]) -> String {
         switch parts[0].split(separator: "/").last.map(String.init) {
-        case "bun", "npm": return parts.contains("--") ? " " : " -- "
-        case "pnpm", "yarn": return " "
-        default: return nil
+        case "npm": return command + (parts.contains("--") ? " " : " -- ") + flags
+        case "bun": return command + (parts.dropFirst().firstIndex(of: "dev") == parts.count - 1 ? " -- " : " ") + flags
+        case "pnpm", "yarn": return placeBeforeSeparator(flags, in: command)
+        default: return command
         }
+    }
+
+    private static func placeBeforeSeparator(_ flags: String, in command: String) -> String {
+        let separator = command.range(of: " --(?= |$)", options: .regularExpression)
+        let position = separator?.lowerBound ?? command.endIndex
+        return command[..<position] + " " + flags + command[position...]
     }
 }
